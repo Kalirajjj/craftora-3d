@@ -3,8 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { CustomerAddress, CustomerAuthService, CustomerProfile } from '../../services/customer-auth.service';
+import { AccountDeletionCheck, CustomerAddress, CustomerAuthService, CustomerProfile } from '../../services/customer-auth.service';
 import { CartService } from '../../services/cart.service';
+import { INDIAN_STATES } from '../../utils/indian-states';
 
 @Component({
   selector: 'app-customer-account',
@@ -17,6 +18,8 @@ export class CustomerAccountComponent implements OnInit {
   readonly auth = inject(CustomerAuthService);
   private readonly router = inject(Router);
   readonly cart = inject(CartService);
+  /** Same state list as checkout, so states are always spelled the same (COD depends on it). */
+  readonly indianStates = INDIAN_STATES;
 
   profile: CustomerProfile | null = null;
   addresses: CustomerAddress[] = [];
@@ -57,9 +60,14 @@ export class CustomerAccountComponent implements OnInit {
         this.addresses = data.addresses;
         this.quotesCount = data.quotes?.length || 0;
       },
-      error: () => {
-        this.auth.logout();
-        void this.router.navigate(['/account/login']);
+      error: err => {
+        // Only an expired/invalid session should sign the customer out; a temporary server problem shouldn't.
+        if (err?.status === 401) {
+          this.auth.logout();
+          void this.router.navigate(['/account/login'], { queryParams: { returnUrl: '/account' } });
+          return;
+        }
+        this.error = 'We could not load your account details right now. Please refresh the page to try again.';
       }
     });
   }
@@ -184,5 +192,55 @@ export class CustomerAccountComponent implements OnInit {
   signOut(): void {
     this.auth.logout();
     void this.router.navigate(['/']);
+  }
+
+  // ---- Delete account ----
+  /** closed | checking | blocked | confirm | deleting | error */
+  deleteStep: 'closed' | 'checking' | 'blocked' | 'confirm' | 'deleting' | 'error' = 'closed';
+  deleteCheck: AccountDeletionCheck | null = null;
+  deleteUnderstood = false;
+  deleteError = '';
+
+  openDeleteAccount(): void {
+    this.deleteStep = 'checking';
+    this.deleteCheck = null;
+    this.deleteUnderstood = false;
+    this.deleteError = '';
+    this.auth.accountDeletionCheck().subscribe({
+      next: check => {
+        this.deleteCheck = check;
+        this.deleteStep = check.canDelete ? 'confirm' : 'blocked';
+      },
+      error: err => {
+        this.deleteError = err?.error?.message || 'We couldn’t check your orders right now. Please try again in a few minutes.';
+        this.deleteStep = 'error';
+      }
+    });
+  }
+
+  closeDeleteAccount(): void {
+    if (this.deleteStep !== 'deleting') this.deleteStep = 'closed';
+  }
+
+  confirmDeleteAccount(): void {
+    if (!this.deleteUnderstood || this.deleteStep !== 'confirm') return;
+    this.deleteStep = 'deleting';
+    this.cart.clearCart(); // empty the saved cart while still signed in
+    this.auth.deleteAccount().subscribe({
+      next: () => {
+        this.deleteStep = 'closed';
+        this.auth.logout();
+        void this.router.navigate(['/'], { queryParams: { accountDeleted: '1' } });
+      },
+      error: err => {
+        this.deleteError = err?.error?.message || 'Your account couldn’t be deleted. Please try again.';
+        this.deleteStep = err?.status === 409 ? 'blocked' : 'error';
+        if (err?.status === 409) this.openDeleteAccount();
+      }
+    });
+  }
+
+  statusLabel(status: string): string {
+    return (status || '').toLowerCase().replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
   }
 }

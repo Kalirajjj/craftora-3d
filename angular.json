@@ -16,7 +16,9 @@
             "outputPath": "dist/craftora-3d",
             "index": "src/index.html",
             "browser": "src/main.ts",
-            "polyfills": ["zone.js"],
+            "polyfills": [
+              "zone.js"
+            ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
@@ -41,7 +43,20 @@
                   "maximumError": "2MB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public",
+                  "ignore": [
+                    "runtime-config.json"
+                  ]
+                },
+                {
+                  "glob": "runtime-config.json",
+                  "input": "config/production"
+                }
+              ]
             },
             "development": {
               "optimization": false,

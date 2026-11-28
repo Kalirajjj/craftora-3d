@@ -21,7 +21,7 @@
   <div class="request-empty" *ngIf="!isLoading && visibleRequests.length === 0 && !errorMessage"><i class="pi" [ngClass]="showDeleted ? 'pi-trash' : (selectedStatus === 'PENDING' ? 'pi-clock' : selectedStatus === 'IN_PROGRESS' ? 'pi-cog' : 'pi-check-circle')"></i><h2>{{ emptyTitle }}</h2><p>{{ emptyDescription }}</p></div>
 
   <div class="request-list" *ngIf="!isLoading && visibleRequests.length">
-    <article class="request-card" *ngFor="let request of visibleRequests" [class.status-menu-open]="openStatusMenuId === request.id">
+    <article class="request-card" *ngFor="let request of pagedRequests" [class.status-menu-open]="openStatusMenuId === request.id">
       <div class="request-card-top">
         <div><span class="request-reference">{{ request.referenceCode }}</span><span class="request-date">{{ request.createdAt | date:'medium' }}</span><span class="deleted-date" *ngIf="request.deletedAt">Deleted {{ request.deletedAt | date:'mediumDate' }}</span></div>
         <span class="status-badge" [ngClass]="'status-' + (request.status || 'PENDING').toLowerCase()">{{ statusLabel(request.status) }}</span>
@@ -53,5 +53,6 @@
         <button class="attachment-button" *ngIf="request.attachmentUrl" type="button" (click)="downloadAttachment(request)" [disabled]="downloadingId === request.id"><i class="pi pi-download"></i> {{ downloadingId === request.id ? 'Downloading…' : 'Download ' + request.attachmentName }}</button>
       </div>
     </article>
+    <app-list-pager [total]="visibleRequests.length" [(page)]="page" label="requests"></app-list-pager>
   </div>
 </section>

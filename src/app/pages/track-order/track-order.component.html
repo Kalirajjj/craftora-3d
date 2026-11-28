@@ -49,7 +49,7 @@
     </div>
 
     <!-- Empty State: Logged in customer with 0 orders -->
-    <div class="empty-orders-card" *ngIf="isLoggedIn && !isLoading && orders.length === 0">
+    <div class="empty-orders-card" *ngIf="isLoggedIn && !isLoading && !loadFailed && orders.length === 0">
       <div class="empty-icon-wrap">
         <i class="pi pi-shopping-bag"></i>
       </div>
@@ -292,6 +292,7 @@
                 <div class="item-details-container">
                   <h4 class="item-title">{{ item.product.name }}</h4>
                   <div class="item-variant-row">
+                    <span class="pill-variant gift-pill" *ngIf="item.giftWrap">🎁 Gift wrapped</span>
                     <span class="pill-variant" *ngIf="item.selectedColor">Color: <strong>{{ item.selectedColor }}</strong></span>
                     <span class="pill-material" *ngIf="item.product.material">{{ item.product.material }}</span>
                   </div>
@@ -388,6 +389,10 @@
                   <div class="price-line" *ngIf="selectedOrder.discount">
                     <span class="p-item-name">Discount</span>
                     <span class="p-item-val text-discount">-₹{{ selectedOrder.discount | number }}</span>
+                  </div>
+                  <div class="price-line" *ngIf="selectedOrder.giftWrapFee">
+                    <span class="p-item-name">🎁 Gift wrap × {{ selectedOrder.giftWrapCount }}</span>
+                    <span class="p-item-val">₹{{ selectedOrder.giftWrapFee | number }}</span>
                   </div>
                   <div class="price-line">
                     <span class="p-item-name">Shipping</span>

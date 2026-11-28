@@ -1,3 +1,4 @@
+import { ListPagerComponent } from '../../../../components/list-pager/list-pager.component';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -7,7 +8,7 @@ import { AdminAuthService } from '../../../../services/admin-auth.service';
 @Component({
   selector: 'app-admin-user-create',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ListPagerComponent],
   templateUrl: './admin-user-create.component.html',
   styleUrls: ['./admin-user-create.component.css']
 })
@@ -20,7 +21,7 @@ export class AdminUserCreateComponent implements OnInit {
   successMessage = '';
   showPassword = false;
   showConfirmPassword = false;
-  userForm = { username: '', password: '', confirmPassword: '' };
+  userForm = this.emptyForm();
 
   // Admins List State
   adminUsers: AdminUserItem[] = [];
@@ -31,15 +32,32 @@ export class AdminUserCreateComponent implements OnInit {
   // Search & Pagination State (5 rows per page)
   searchQuery = '';
   readonly pageSize = 5;
+  /** 'form' = create form only; 'list' = all admins (View all). */
+  view: 'form' | 'list' = 'form';
   currentPage = 1;
 
   // Edit Modal State
   editingAdmin: AdminUserItem | null = null;
-  editForm = { username: '', password: '', confirmPassword: '' };
+  editForm = this.emptyForm();
   isEditBusy = false;
   editErrorMessage = '';
   showEditPassword = false;
   showEditConfirmPassword = false;
+
+  private emptyForm() {
+    return { username: '', email: '', notifyNewOrders: true, password: '', confirmPassword: '' };
+  }
+
+  private static readonly EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  private validEmail(email: string): boolean {
+    return AdminUserCreateComponent.EMAIL_RE.test(email);
+  }
+
+  /** Admins who will get the "new order" email. */
+  get notifiedCount(): number {
+    return this.adminUsers.filter(u => u.enabled && u.email && u.notifyNewOrders).length;
+  }
 
   ngOnInit(): void {
     this.loadAdmins();
@@ -66,7 +84,8 @@ export class AdminUserCreateComponent implements OnInit {
   get filteredAdmins(): AdminUserItem[] {
     const q = this.searchQuery.trim().toLowerCase();
     if (!q) return this.adminUsers;
-    return this.adminUsers.filter(u => u.username.toLowerCase().includes(q));
+    return this.adminUsers.filter(u =>
+      u.username.toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q));
   }
 
   get totalPages(): number {
@@ -147,6 +166,11 @@ export class AdminUserCreateComponent implements OnInit {
   create(form: NgForm): void {
     this.errorMessage = '';
     this.successMessage = '';
+    const email = this.userForm.email.trim().toLowerCase();
+    if (!this.validEmail(email)) {
+      this.errorMessage = 'Enter a valid email address.';
+      return;
+    }
     if (this.userForm.password.length < 12) {
       this.errorMessage = 'Use a password with at least 12 characters.';
       return;
@@ -156,11 +180,16 @@ export class AdminUserCreateComponent implements OnInit {
       return;
     }
     this.isBusy = true;
-    this.usersApi.create(this.userForm.username.trim(), this.userForm.password).subscribe({
+    this.usersApi.create({
+      username: this.userForm.username.trim(),
+      email,
+      notifyNewOrders: this.userForm.notifyNewOrders,
+      password: this.userForm.password
+    }).subscribe({
       next: created => {
         this.isBusy = false;
         this.successMessage = 'Admin user ' + created.username + ' was created.';
-        this.userForm = { username: '', password: '', confirmPassword: '' };
+        this.userForm = this.emptyForm();
         form.resetForm(this.userForm);
         this.loadAdmins();
       },
@@ -175,8 +204,11 @@ export class AdminUserCreateComponent implements OnInit {
     this.editingAdmin = admin;
     this.editForm = {
       username: admin.username,
-      password: admin.password || '',
-      confirmPassword: admin.password || ''
+      email: admin.email || '',
+      notifyNewOrders: admin.notifyNewOrders,
+      // Passwords are never sent back by the server. Leave blank to keep the current one.
+      password: '',
+      confirmPassword: ''
     };
     this.editErrorMessage = '';
     this.showEditPassword = false;
@@ -195,6 +227,11 @@ export class AdminUserCreateComponent implements OnInit {
       this.editErrorMessage = 'Username must be at least 3 characters.';
       return;
     }
+    const email = this.editForm.email.trim().toLowerCase();
+    if (!this.validEmail(email)) {
+      this.editErrorMessage = 'Enter a valid email address.';
+      return;
+    }
     const newPassword = this.editForm.password.trim();
     if (newPassword && newPassword.length < 12) {
       this.editErrorMessage = 'Password must be at least 12 characters.';
@@ -206,7 +243,12 @@ export class AdminUserCreateComponent implements OnInit {
     }
 
     this.isEditBusy = true;
-    this.usersApi.update(this.editingAdmin.id, newUsername, newPassword).subscribe({
+    this.usersApi.update(this.editingAdmin.id, {
+      username: newUsername,
+      email,
+      notifyNewOrders: this.editForm.notifyNewOrders,
+      password: newPassword
+    }).subscribe({
       next: updated => {
         this.isEditBusy = false;
         this.successMessage = `Admin user "${updated.username}" updated successfully.`;

@@ -8,8 +8,19 @@ export interface AdminUserItem {
   id: number;
   username: string;
   role: string;
-  password?: string;
   enabled: boolean;
+  /** Null for admins created before emails were added. */
+  email: string | null;
+  /** Gets an email for every new order. */
+  notifyNewOrders: boolean;
+}
+
+export interface AdminUserInput {
+  username: string;
+  email: string;
+  notifyNewOrders: boolean;
+  /** Required on create; blank on update keeps the current password. */
+  password?: string;
 }
 
 export type CreatedAdminUser = AdminUserItem;
@@ -29,18 +40,18 @@ export class AdminUserService {
     });
   }
 
-  create(username: string, password: string): Observable<AdminUserItem> {
+  create(input: AdminUserInput): Observable<AdminUserItem> {
     return this.http.post<AdminUserItem>(
       this.baseUrl,
-      { username, password },
+      input,
       { headers: this.auth.authorizationHeaders() }
     );
   }
 
-  update(id: number, username: string, password?: string): Observable<AdminUserItem> {
+  update(id: number, input: AdminUserInput): Observable<AdminUserItem> {
     return this.http.put<AdminUserItem>(
       `${this.baseUrl}/${id}`,
-      { username, password: password || '' },
+      { ...input, password: input.password || '' },
       { headers: this.auth.authorizationHeaders() }
     );
   }

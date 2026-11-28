@@ -1,3 +1,9 @@
+<!-- STORE OFFLINE (setting STORE_ONLINE = false): simple notice above the hero -->
+<div class="store-offline-bar" *ngIf="!storeSettings.storeOnline()" role="status">
+  <i class="pi pi-moon" aria-hidden="true"></i>
+  <span>{{ storeSettings.offlineMessage() }}</span>
+</div>
+
 <app-hero-3d></app-hero-3d>
 
 <!-- PROMOTIONAL OFFERS BANNER CAROUSEL (AUTO-SLIDING EVERY 2S WITH PREV/NEXT CONTROLS) -->
@@ -13,7 +19,7 @@
       </div>
 
       <!-- Previous & Next manual icon buttons in the header -->
-      <div class="offers-nav-group" *ngIf="activeOffers.length > 1">
+      <div class="offers-nav-group" *ngIf="canSlide">
         <button 
           type="button" 
           class="offer-nav-icon-btn" 
@@ -46,7 +52,7 @@
       <button 
         type="button" 
         class="floating-nav-arrow float-prev" 
-        *ngIf="activeOffers.length > 1"
+        *ngIf="canSlide"
         (click)="prevOffer(); restartTimer()" 
         title="Previous offer"
         aria-label="Previous offer"
@@ -58,11 +64,16 @@
       <div 
         class="offers-carousel-track" 
         [class.no-transition]="noTransition"
+        [class.static-track]="!canSlide"
         [style.--current-index]="currentOfferIndex"
       >
         <div class="offer-carousel-slide" *ngFor="let offer of displayOffers; let i = index">
           <div class="offer-banner-card">
-            <div class="offer-banner-visual">
+            <!-- Admin-designed HTML banner (sandboxed, no scripts) -->
+            <div class="offer-banner-visual offer-banner-html" *ngIf="offer.bannerHtml">
+              <app-offer-banner-frame [html]="offer.bannerHtml" [label]="offer.title"></app-offer-banner-frame>
+            </div>
+            <div class="offer-banner-visual" *ngIf="!offer.bannerHtml">
               <img [src]="offer.bannerImageUrl" [alt]="offer.title" class="offer-banner-img" />
               <div class="offer-banner-overlay" [style.--glow-color]="offer.highlightColor || '#00A896'">
                 <div class="offer-top-row">
@@ -101,7 +112,7 @@
       <button 
         type="button" 
         class="floating-nav-arrow float-next" 
-        *ngIf="activeOffers.length > 1"
+        *ngIf="canSlide"
         (click)="nextOffer(); restartTimer()" 
         title="Next offer"
         aria-label="Next offer"
@@ -111,7 +122,7 @@
     </div>
 
     <!-- Carousel Progress Dots -->
-    <div class="carousel-dots-bar" *ngIf="activeOffers.length > 1">
+    <div class="carousel-dots-bar" *ngIf="canSlide">
       <button 
         type="button" 
         class="carousel-dot-btn" 
@@ -136,16 +147,28 @@
       <h2 class="section-title">Shop by Category</h2>
       <p class="section-subtitle">Curated modern essentials for your desk, living space, and gifting occasions.</p>
     </div>
-    <div class="category-grid">
-      <a [routerLink]="['/shop']" [queryParams]="{category: cat.name}" class="category-card" *ngFor="let cat of categories; let i = index" [style.animationDelay]="(i * 80) + 'ms'">
-        <div class="cat-icon-box">
-          <i class="pi {{ cat.icon }}"></i>
-        </div>
-        <h3>{{ cat.name }}</h3>
-        <p>{{ cat.description }}</p>
-        <span class="cat-link">
-          Explore items <i class="pi pi-arrow-right"></i>
+    <div class="category-grid" [attr.data-count]="categories.length">
+      <a
+        *ngFor="let cat of categories; let i = index"
+        [routerLink]="['/shop']"
+        [queryParams]="{ category: cat.name }"
+        class="category-tile"
+        [ngClass]="'tile-' + categoryTileSize(i)"
+        [class.has-image]="!!cat.imageUrl"
+        [class.tint-b]="!cat.imageUrl && i % 3 === 1"
+        [class.tint-c]="!cat.imageUrl && i % 3 === 2">
+        <img *ngIf="cat.imageUrl" class="tile-image" [src]="cat.imageUrl" alt="" loading="lazy" (error)="cat.imageUrl = undefined" />
+        <span *ngIf="!cat.imageUrl" class="tile-layers" aria-hidden="true">
+          <span class="tile-initial">{{ cat.name.charAt(0) }}</span>
         </span>
+        <div class="tile-body">
+          <div class="tile-text">
+            <h3 class="tile-name">{{ cat.name }}</h3>
+            <span class="tile-count">{{ cat.itemCount }} {{ cat.itemCount === 1 ? 'design' : 'designs' }}</span>
+            <p class="tile-description" *ngIf="categoryTileSize(i) === 'feature'">{{ cat.description }}</p>
+          </div>
+          <span class="tile-go" aria-hidden="true"><i class="pi pi-arrow-up-right"></i></span>
+        </div>
       </a>
     </div>
   </div>
@@ -269,7 +292,7 @@
 </section>
 
 <!-- TESTIMONIALS -->
-<section class="section testimonials-section">
+<section class="section testimonials-section" *ngIf="customerReviews.length">
   <div class="container">
     <div class="section-heading">
       <span class="section-badge">
@@ -281,19 +304,15 @@
     </div>
 
     <div class="testimonials-grid">
-      <div class="testimonial-card" *ngFor="let review of [
-        { stars: 5, quote: 'The Parametric Vase is gorgeous! The matte teal finish looks like high-end ceramic without the fragility. Arrived safe and pristine.', name: 'Aravind S.', location: 'Bengaluru, Karnataka', avatar: 'A' },
-        { stars: 5, quote: 'Ordered a customized nameplate for our new apartment. The dual-color extrusion and sharp lettering blew us away. Outstanding work!', name: 'Priya & Karthik', location: 'Chennai, Tamil Nadu', avatar: 'P' },
-        { stars: 5, quote: 'I had a small custom bracket needed for my sim-racing rig. Uploaded the STL, got a quote in hours, and it arrived in 3 days. Rock solid.', name: 'Rohan Mehta', location: 'Mumbai, Maharashtra', avatar: 'R' }
-      ]; let i = index" [style.animationDelay]="(i * 100) + 'ms'">
+      <div class="testimonial-card" *ngFor="let review of customerReviews; let i = index" [style.animationDelay]="(i * 100) + 'ms'">
         <div class="review-header">
-          <div class="reviewer-avatar">{{ review.avatar }}</div>
+          <div class="reviewer-avatar">{{ review.name.charAt(0).toUpperCase() }}</div>
           <div class="reviewer-info">
             <strong>{{ review.name }}</strong>
-            <span>{{ review.location }}</span>
+            <span>{{ review.verified ? 'Verified buyer · ' : '' }}{{ review.productName }}</span>
           </div>
-          <div class="rating-stars">
-            <i class="pi pi-star-fill" *ngFor="let s of [1,2,3,4,5]"></i>
+          <div class="rating-stars" [attr.aria-label]="review.stars + ' out of 5 stars'">
+            <i class="pi" [ngClass]="s <= review.stars ? 'pi-star-fill' : 'pi-star'" *ngFor="let s of [1,2,3,4,5]"></i>
           </div>
         </div>
         <p class="quote">"{{ review.quote }}"</p>

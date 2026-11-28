@@ -7,8 +7,8 @@
       </p>
       <div class="social-links">
         <a href="https://instagram.com" target="_blank" rel="noopener" aria-label="Instagram"><i class="pi pi-instagram"></i></a>
-        <a href="https://wa.me/919361416827" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="pi pi-whatsapp"></i></a>
-        <a href="mailto:craftora3d&#64;gmail.com" aria-label="Email"><i class="pi pi-envelope"></i></a>
+        <a [href]="'https://wa.me/' + settings.phoneDigits()" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="pi pi-whatsapp"></i></a>
+        <a [href]="'mailto:' + settings.contactEmail()" aria-label="Email"><i class="pi pi-envelope"></i></a>
       </div>
     </div>
 
@@ -35,18 +35,28 @@
       </ul>
     </div>
 
+    <div class="footer-col">
+      <h4>Policies</h4>
+      <ul>
+        <li><a routerLink="/privacy-policy">Privacy Policy</a></li>
+        <li><a routerLink="/terms">Terms &amp; Conditions</a></li>
+        <li><a routerLink="/refund-policy">Refund &amp; Cancellation</a></li>
+        <li><a routerLink="/shipping-policy">Shipping &amp; Delivery</a></li>
+      </ul>
+    </div>
+
     <div class="footer-col contact-col">
       <h4>Customer Support</h4>
-      <p><i class="pi pi-map-marker"></i> Chennai, Tamil Nadu, India</p>
-      <p><i class="pi pi-envelope"></i> <a href="mailto:craftora3d&#64;gmail.com">craftora3d&#64;gmail.com</a></p>
-      <p><i class="pi pi-phone"></i> <a href="tel:+919361416827">+91 9361416827</a></p>
+      <p><i class="pi pi-map-marker"></i> {{ settings.businessCity() }}, {{ settings.businessState() }}, India</p>
+      <p><i class="pi pi-envelope"></i> <a [href]="'mailto:' + settings.contactEmail()">{{ settings.contactEmail() }}</a></p>
+      <p><i class="pi pi-phone"></i> <a [href]="'tel:+' + settings.phoneDigits()">{{ settings.contactPhone() }}</a></p>
       <div class="badge badge-accent mt-2">All India Shipping Available</div>
     </div>
   </div>
 
   <div class="footer-bottom">
     <div class="container footer-bottom-inner">
-      <p>&copy; {{ currentYear }} Craftora 3D. All rights reserved.</p>
+      <p>&copy; {{ currentYear }} {{ settings.businessName() }}. All rights reserved.</p>
       <p class="tagline-sub">Precision Additive Manufacturing & Bespoke Design</p>
     </div>
   </div>

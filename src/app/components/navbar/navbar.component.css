@@ -126,7 +126,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.48rem 0.85rem;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
@@ -163,7 +163,7 @@
 .icon-action-btn {
   width: 38px;
   height: 38px;
-  border-radius: 9px;
+  border-radius: 6px;
   background-color: var(--surface-color);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
@@ -223,7 +223,7 @@
   font-weight: 600;
   color: var(--text-secondary);
   padding: 0.45rem 0.75rem;
-  border-radius: 8px;
+  border-radius: 6px;
   text-decoration: none;
   transition: color 0.16s ease;
   white-space: nowrap;
@@ -389,9 +389,7 @@ html[data-theme='dark'] .nav-chevron {
   color: #64748b;
 }
 
-.user-account-pill:hover .nav-chevron,
 .user-account-pill.active .nav-chevron,
-.nav-item-dropdown:hover .nav-chevron,
 .nav-item-dropdown.is-open .nav-chevron {
   transform: rotate(180deg);
   color: #ffffff;
@@ -438,9 +436,8 @@ html[data-theme='dark'] .nav-chevron {
   box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.45);
 }
 
-.nav-item-dropdown:hover > .dropdown-panel,
-.nav-item-dropdown.is-open > .dropdown-panel,
-.nav-item-dropdown:focus-within > .dropdown-panel {
+/* Opens only on click (is-open), so it closes as soon as a menu item is chosen. */
+.nav-item-dropdown.is-open > .dropdown-panel {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -479,7 +476,7 @@ html[data-theme='dark'] .nav-chevron {
   gap: 0.75rem;
   width: 100%;
   padding: 0.6rem 0.75rem;
-  border-radius: 9px;
+  border-radius: 6px;
   background: transparent;
   border: none;
   color: var(--primary-color);
@@ -497,7 +494,7 @@ html[data-theme='dark'] .nav-chevron {
 .item-icon-wrap {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: rgba(0, 168, 150, 0.07);
   color: var(--accent-color);
   display: flex;
@@ -540,7 +537,7 @@ html[data-theme='dark'] .nav-chevron {
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 9px;
+  border-radius: 6px;
   background-color: var(--surface-color);
   border: 1px solid var(--border-color);
   color: var(--primary-color);
@@ -627,7 +624,7 @@ html[data-theme='dark'] .nav-chevron {
     font-weight: 600;
     color: var(--primary-color);
     text-decoration: none;
-    border-radius: 8px;
+    border-radius: 6px;
     transition: background-color 0.15s ease, color 0.15s ease;
   }
 
@@ -761,4 +758,88 @@ html[data-theme='dark'] .nav-chevron {
   .brand-title {
     font-size: 1.15rem;
   }
+}
+
+/* Small phones (<=420px): keep every header button on screen (the menu toggle used to sit off the right edge). */
+@media (max-width: 420px) {
+  .nav-wrapper { padding: 0 0.75rem; gap: 0.5rem; }
+  .brand-chip { display: none; }
+  .brand-link { min-width: 0; }
+  .right-actions { gap: 0.35rem; flex-shrink: 0; }
+  .icon-action-btn, .mobile-nav-toggle { width: 34px; height: 34px; }
+  .user-account-pill { width: 34px; height: 34px; }
+}
+
+/* ==========================================================================
+   Header actions: quiet, professional. One slim dock for theme / wishlist / cart,
+   neutral icons, small teal counts, and the account pill in the site's main colour.
+   ========================================================================== */
+.right-actions { gap: 0.75rem; }
+
+.action-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+}
+
+.action-dock .icon-action-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.98rem;
+  transform: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.action-dock .icon-action-btn:hover,
+.action-dock .wishlist-action:hover {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  color: var(--text-primary) !important;
+  border: 0 !important;
+  transform: none;
+}
+.action-dock .icon-action-btn:focus-visible { outline: 2px solid var(--accent-color, #00a896); outline-offset: 1px; }
+
+.dock-divider { width: 1px; height: 18px; margin: 0 2px; background: var(--border-color); }
+
+.action-dock .action-count-badge,
+.action-dock .action-count-badge.wishlist-badge {
+  top: 3px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  background: var(--accent-color, #00a896);
+  box-shadow: 0 0 0 2px var(--surface-color);
+}
+
+/* Account pill: same family as before, just cleaner */
+.user-account-pill {
+  height: 40px;
+  padding: 3px 14px 3px 3px;
+  gap: 0.6rem;
+  box-shadow: none;
+}
+.user-account-pill:hover,
+.user-account-pill.active { transform: none; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12); }
+.user-account-pill .user-avatar-circle { width: 32px; height: 32px; font-size: 0.74rem; }
+
+@media (max-width: 768px) {
+  .user-account-pill { width: 40px; height: 40px; padding: 3px; }
+}
+@media (max-width: 420px) {
+  .right-actions { gap: 0.4rem; }
+  .action-dock { padding: 2px; }
+  .action-dock .icon-action-btn { width: 32px; height: 32px; font-size: 0.9rem; }
+  .dock-divider { display: none; }
+  .user-account-pill { width: 36px; height: 36px; }
+  .user-account-pill .user-avatar-circle { width: 30px; height: 30px; }
 }

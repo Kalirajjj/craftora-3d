@@ -1,0 +1,106 @@
+<section class="admin-page-content">
+  <span class="eyebrow">STORE</span>
+  <h1>Store settings</h1>
+  <p class="page-lead">Values the store uses, like the free delivery amount. Change a value here and checkout uses it straight away — no code change needed.</p>
+  <p class="notice success" *ngIf="successMessage">{{ successMessage }}</p>
+  <p class="notice error" *ngIf="errorMessage">{{ errorMessage }}</p>
+
+  <div class="view-switch-bar" *ngIf="view === 'form'">
+    <button type="button" class="btn-view-all" (click)="showList()">
+      <i class="pi pi-list" aria-hidden="true"></i> View all settings <span class="view-count">{{ settings.length }}</span>
+    </button>
+  </div>
+
+  <form class="admin-form" *ngIf="view === 'form'" (ngSubmit)="save(settingNgForm)" #settingNgForm="ngForm">
+    <h2 class="form-title">{{ editing ? 'Edit ' + editing.code : 'New setting' }}</h2>
+
+    <div class="two-column">
+      <label>
+        <span>Code * <small>Capital letters, numbers and _ (e.g. FREE_DELIVERY)</small></span>
+        <input type="text" name="code" [ngModel]="form.code" (ngModelChange)="onCodeInput($event)" required
+               minlength="2" maxlength="60" placeholder="FREE_DELIVERY" [readonly]="!!editing" autocomplete="off" />
+      </label>
+      <label>
+        <span>Type *</span>
+        <select name="valueType" [(ngModel)]="form.valueType" (ngModelChange)="onTypeChange()" [disabled]="!!editing?.system" class="admin-select">
+          <option *ngFor="let t of types" [value]="t">{{ typeLabels[t] }}</option>
+        </select>
+      </label>
+    </div>
+
+    <label>
+      <span>Name * <small>What this setting means</small></span>
+      <input type="text" name="name" [(ngModel)]="form.name" required maxlength="150" placeholder="Free delivery for orders of this amount or more (₹)" />
+    </label>
+
+    <label [ngSwitch]="form.valueType">
+      <span>Value *</span>
+      <input *ngSwitchCase="'NUMBER'" type="number" name="value" [(ngModel)]="form.value" required step="any" placeholder="299" />
+      <input *ngSwitchCase="'DATE'" type="date" name="value" [(ngModel)]="form.value" required />
+      <select *ngSwitchCase="'BOOLEAN'" name="value" [(ngModel)]="form.value" class="admin-select">
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+      <textarea *ngSwitchDefault name="value" [(ngModel)]="form.value" rows="2" maxlength="2000" required></textarea>
+    </label>
+
+    <label>
+      <span>Description <small>Optional note for other admins</small></span>
+      <textarea name="description" [(ngModel)]="form.description" rows="2" maxlength="500"></textarea>
+    </label>
+
+    <div class="check-row" *ngIf="!editing?.system">
+      <label><input type="checkbox" name="publicVisible" [(ngModel)]="form.publicVisible" /> Storefront can read this value</label>
+    </div>
+    <p class="system-note" *ngIf="editing?.system">
+      <i class="pi pi-lock" aria-hidden="true"></i> Built-in setting: checkout uses it, so its code and type are fixed.
+    </p>
+
+    <div class="form-actions">
+      <button *ngIf="editing" type="button" class="cancel-link link-button" (click)="cancelEdit(settingNgForm)">Cancel</button>
+      <button class="button primary" type="submit" [disabled]="settingNgForm.invalid || isBusy">
+        {{ isBusy ? 'Saving…' : editing ? 'Save changes' : 'Add setting' }}
+      </button>
+    </div>
+  </form>
+
+  <ng-container *ngIf="view === 'list'">
+  <div class="view-switch-bar is-list">
+    <button type="button" class="btn-back-form" (click)="showForm()">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i> Back to form
+    </button>
+  </div>
+  <h2 class="list-title">All settings <span *ngIf="settings.length">({{ settings.length }})</span></h2>
+  <p class="page-lead" *ngIf="isLoading">Loading settings…</p>
+
+  <div class="settings-list" *ngIf="settings.length">
+    <div class="settings-head" aria-hidden="true">
+      <span>S.No</span><span>Value</span><span>Setting</span><span class="head-actions">Actions</span>
+    </div>
+    <article class="setting-row" *ngFor="let s of pagedSettings; let i = index" [class.is-editing]="editing?.code === s.code">
+      <span class="setting-sno">{{ rangeStart + i }}</span>
+      <div class="setting-value" [title]="s.value">{{ displayValue(s) }}</div>
+      <div class="row-info">
+        <strong>{{ s.name }}</strong>
+        <span class="row-meta">
+          <code>{{ s.code }}</code>
+          <span class="status-tag hidden-tag">{{ typeLabels[s.valueType] }}</span>
+          <span class="status-tag" *ngIf="s.system">Built-in</span>
+          <span class="status-tag hidden-tag" *ngIf="!s.publicVisible">Admin only</span>
+        </span>
+        <small class="setting-desc" *ngIf="s.description">{{ s.description }}</small>
+      </div>
+      <div class="actions-group">
+        <button type="button" class="action-btn edit-btn" (click)="edit(s)" [disabled]="isBusy" [attr.aria-label]="'Edit ' + s.code">
+          <i class="pi pi-pencil" aria-hidden="true"></i><span>Edit</span>
+        </button>
+        <button *ngIf="!s.system" type="button" class="action-btn delete-btn" (click)="remove(s)" [disabled]="isBusy" [attr.aria-label]="'Delete ' + s.code">
+          <i class="pi pi-trash" aria-hidden="true"></i><span>Delete</span>
+        </button>
+      </div>
+    </article>
+
+    <app-list-pager [total]="settings.length" [(page)]="page" label="settings"></app-list-pager>
+  </div>
+  </ng-container>
+</section>

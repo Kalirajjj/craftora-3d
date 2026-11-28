@@ -1317,3 +1317,18 @@ th.col-actions { text-align: right; }
     font-size: 0.84rem;
   }
 }
+/* Customization fields summary */
+.custom-fields-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .45rem;margin-top:.4rem}
+.custom-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.15rem .5rem;border-radius:999px;background:rgba(0,168,150,.12);color:#00897b;font-size:.72rem;font-weight:700;text-decoration:none}
+.custom-chip:hover{background:rgba(0,168,150,.2)}
+.custom-chip i{font-size:.62rem}
+.custom-field-item{padding:.1rem .45rem;border:1px solid var(--border-color,#e2e8f0);border-radius:6px;font-size:.72rem;color:var(--text-primary,#1e293b)}
+.custom-field-item small{color:var(--text-secondary,#64748b)}
+
+/* Pager: same look as the Categories page */
+.list-pager { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 0.9rem 0 1rem; border-top: 1px solid var(--border-color); }
+.pager-button { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border-color); border-radius: 10px; background: var(--surface-color); color: #007f73; cursor: pointer; }
+.pager-button:hover:not(:disabled) { background: #eaf8f5; border-color: #00a999; }
+.pager-button:disabled { opacity: 0.4; cursor: default; }
+.pager-status { display: grid; justify-items: center; color: var(--text-primary); font-size: 0.88rem; font-weight: 650; min-width: 7.5rem; }
+.pager-status small { color: var(--text-secondary); font-weight: 400; font-size: 0.78rem; }

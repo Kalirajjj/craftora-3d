@@ -16,5 +16,7 @@ export interface Offer {
   buttonLink: string;     // e.g., '/shop'
   active: boolean;
   highlightColor?: string;// Custom accent/gradient theme
+  /** Banner designed as HTML/CSS in admin; shown in a sandboxed frame (no scripts). Replaces the image banner when set. */
+  bannerHtml?: string;
   createdAt: string;
 }

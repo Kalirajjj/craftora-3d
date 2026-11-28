@@ -17,10 +17,16 @@
     </div>
 
     <div class="header-status-group">
-      <div class="system-status-pill">
+      <!-- Store on/off: click to switch (confirm popup) -->
+      <button type="button" class="system-status-pill store-toggle" [class.is-offline]="storeOnline === false"
+              (click)="toggleStore()" [disabled]="storeOnline === null || isSwitchingStore"
+              [attr.aria-pressed]="storeOnline !== false"
+              [title]="storeOnline === false ? 'Store is offline: click to start taking orders again' : 'Store is online: click to pause orders'">
         <span class="status-pulse-dot"></span>
-        <span>Store Online</span>
-      </div>
+        <span>{{ storeOnline === false ? 'Store Offline' : 'Store Online' }}</span>
+        <span class="store-back-at" *ngIf="storeOnline === false && backOnlineLabel">· back {{ backOnlineLabel }}</span>
+        <i class="pi pi-power-off store-toggle-icon" aria-hidden="true"></i>
+      </button>
       <div class="date-badge">
         <i class="pi pi-calendar" aria-hidden="true"></i>
         <span>{{ today | date:'EEE, MMM d, y' }}</span>
@@ -37,6 +43,10 @@
       </button>
     </div>
   </div>
+
+  <p class="store-toggle-error" *ngIf="storeSwitchError" role="alert">
+    <i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ storeSwitchError }}
+  </p>
 
   <!-- 4 Key Business Metrics Cards Grid -->
   <div class="metrics-grid">
@@ -331,6 +341,49 @@
             <span>Open Full Inbox</span>
           </a>
         </div>
+      </div>
+    </div>
+  </div>
+  <!-- Confirm popup: switch store online / offline -->
+  <div class="store-modal-backdrop" *ngIf="showStoreConfirm" (click)="cancelStoreSwitch()" (keydown.escape)="cancelStoreSwitch()">
+    <div class="store-modal" [class.to-online]="storeOnline === false" role="dialog" aria-modal="true" aria-labelledby="store-modal-title" (click)="$event.stopPropagation()">
+      <div class="store-modal-icon" aria-hidden="true">
+        <i class="pi" [ngClass]="storeOnline === false ? 'pi-shopping-bag' : 'pi-moon'"></i>
+      </div>
+      <h3 id="store-modal-title">{{ storeOnline === false ? 'Bring the store back online?' : 'Take the store offline?' }}</h3>
+
+      <ul class="store-modal-points" *ngIf="storeOnline !== false">
+        <li><i class="pi pi-check"></i> Customers can still browse products and add to cart</li>
+        <li><i class="pi pi-times"></i> Buy Now, checkout and new orders are paused</li>
+        <li><i class="pi pi-check"></i> Orders already placed are not affected</li>
+      </ul>
+
+      <!-- When will the store be back? (shown to customers; the store opens again by itself) -->
+      <div class="back-online" *ngIf="storeOnline !== false">
+        <label for="backOnlineAt">When will you be back?</label>
+        <div class="back-online-quick">
+          <button type="button" (click)="pickBackOnline('hours2')">In 2 hours</button>
+          <button type="button" (click)="pickBackOnline('tomorrow')">Tomorrow 10 AM</button>
+          <button type="button" (click)="pickBackOnline('dayAfter')">Day after, 10 AM</button>
+        </div>
+        <input id="backOnlineAt" type="datetime-local" [(ngModel)]="backOnlineInput" [min]="minBackOnline" required />
+        <p class="back-online-preview" *ngIf="backOnlineInputValid">
+          Customers will see: “{{ offlineMessagePreview }} We'll be back on <strong>{{ backOnlinePreview }}</strong>.”
+          The store opens again by itself at that time.
+        </p>
+        <p class="back-online-error" *ngIf="backOnlineInput && !backOnlineInputValid">Choose a time in the future.</p>
+      </div>
+      <ul class="store-modal-points" *ngIf="storeOnline === false">
+        <li><i class="pi pi-check"></i> Customers can place orders again</li>
+        <li><i class="pi pi-check"></i> The offline notice disappears from the home page</li>
+      </ul>
+
+      <div class="store-modal-actions">
+        <button type="button" class="store-modal-cancel" (click)="cancelStoreSwitch()" [disabled]="isSwitchingStore">Cancel</button>
+        <button type="button" class="store-modal-confirm" (click)="confirmStoreSwitch()" [disabled]="isSwitchingStore || (storeOnline !== false && !backOnlineInputValid)">
+          <i class="pi" [ngClass]="isSwitchingStore ? 'pi-spin pi-spinner' : (storeOnline === false ? 'pi-power-off' : 'pi-moon')"></i>
+          {{ isSwitchingStore ? 'Saving…' : (storeOnline === false ? 'Go online' : 'Go offline') }}
+        </button>
       </div>
     </div>
   </div>

@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import * as THREE from 'three';
 import { ContactMessageService } from '../../services/contact-message.service';
+import { StoreSettingsService } from '../../services/store-settings.service';
 
 interface FaqItem {
   question: string;
@@ -28,6 +29,8 @@ interface FaqItem {
 })
 export class ContactComponent implements OnInit, AfterViewInit, OnDestroy {
   private contactApi = inject(ContactMessageService);
+  /** Contact email / phone / place from Admin → Store settings. */
+  readonly settings = inject(StoreSettingsService);
   private ngZone = inject(NgZone);
 
   @ViewChild('hero3dCanvas') heroCanvasRef?: ElementRef<HTMLCanvasElement>;
@@ -259,9 +262,12 @@ export class ContactComponent implements OnInit, AfterViewInit, OnDestroy {
         this.isSent = true;
       },
       error: (err) => {
+        // Never pretend it was sent: the message would be lost and the customer would wait for a reply.
         this.isSubmitting = false;
-        console.warn('Backend message api error; simulating submission confirmation:', err);
-        this.isSent = true;
+        this.isSent = false;
+        this.errorMessage = err?.status === 429
+          ? 'You have sent several messages already. Please wait a few minutes and try again.'
+          : 'Your message could not be sent. Please try again, or contact us on WhatsApp or email.';
       }
     });
   }

@@ -1,3 +1,4 @@
+import { ListPagerComponent, pageSlice } from '../../../components/list-pager/list-pager.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +8,7 @@ import { Order, OrderStatus, PaymentStatus } from '../../../models/order.model';
 @Component({
   selector: 'app-admin-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ListPagerComponent],
   templateUrl: './admin-orders.component.html',
   styleUrls: ['./admin-orders.component.css']
 })
@@ -16,6 +17,12 @@ export class AdminOrdersComponent implements OnInit {
 
   orders: Order[] = [];
   filteredOrders: Order[] = [];
+  /** Orders list page (10 per page). */
+  page = 0;
+
+  get pagedOrders(): Order[] {
+    return pageSlice(this.filteredOrders, this.page);
+  }
   isLoading = false;
   successMessage = '';
   errorMessage = '';
@@ -34,6 +41,8 @@ export class AdminOrdersComponent implements OnInit {
   shippedCount = 0;
   deliveredCount = 0;
   cancelledCount = 0;
+  /** True when orders couldn't be fetched (so we don't claim there are none). */
+  loadError = false;
 
   // Drawer / View Order state
   selectedOrder: Order | null = null;
@@ -92,7 +101,11 @@ export class AdminOrdersComponent implements OnInit {
 
   loadOrders(targetOrderIdToSelect?: string): void {
     this.isLoading = true;
-    this.orderService.getAllOrders().subscribe(orders => {
+    this.loadError = false;
+    this.orderService.getAllOrders().subscribe({ error: () => {
+      this.isLoading = false;
+      this.loadError = true;
+    }, next: orders => {
       this.isLoading = false;
       this.orders = orders;
       this.computeCounts();
@@ -109,7 +122,7 @@ export class AdminOrdersComponent implements OnInit {
           this.syncSelectedOrder(refreshed);
         }
       }
-    });
+    }});
   }
 
   computeCounts(): void {
@@ -301,16 +314,21 @@ export class AdminOrdersComponent implements OnInit {
     });
   }
 
+  /** Issues a real refund through Razorpay (the server records Razorpay's refund id). */
   markRefundProcessed(order: Order): void {
+    if (typeof window !== 'undefined' &&
+        !window.confirm(`Refund ₹${order.total} to the customer's original payment method for Order #${order.id}? This sends real money back and cannot be undone.`)) {
+      return;
+    }
     this.isUpdatingPayment = true;
-    const txn = 'REF-' + Math.floor(10000000 + Math.random() * 90000000);
-    this.orderService.updatePaymentStatus(order.id, 'Refund Processed', txn).subscribe(res => {
+    this.orderService.updatePaymentStatus(order.id, 'Refund Processed').subscribe(res => {
       this.isUpdatingPayment = false;
       if (res.success && res.order) {
-        this.showSuccess(`Refund marked as processed for Order #${res.order.id} (${txn})`);
+        const ref = res.order.refundId ? ` (Razorpay ref ${res.order.refundId})` : '';
+        this.showSuccess(`Refund issued for Order #${res.order.id}${ref}`);
         this.loadOrders(res.order.id);
       } else {
-        this.showError('Could not update refund status');
+        this.showError(res.message || 'Refund failed');
       }
     });
   }
@@ -376,5 +394,10 @@ export class AdminOrdersComponent implements OnInit {
   dismissAlert(): void {
     this.successMessage = '';
     this.errorMessage = '';
+  }
+
+  /** True if any item in the order carries customer personalisation (e.g. a name to print). */
+  hasCustomizedItem(order: Order): boolean {
+    return (order.items || []).some(item => !!item.customization?.length);
   }
 }

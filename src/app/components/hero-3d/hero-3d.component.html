@@ -8,11 +8,18 @@
     <!-- Left Column: Studio Headline & Value Proposition -->
     <div class="hero-text-col">
       <!-- Studio Eyebrow Tag -->
-      <div class="hero-studio-tag">
-        <span class="tag-status-light"></span>
-        <span class="tag-title">CRAFTORA 3D</span>
-        <span class="tag-sep">|</span>
-        <span class="tag-sub">DIGITAL FABRICATION STUDIO</span>
+      <div class="hero-tag-row">
+        <div class="hero-studio-tag">
+          <span class="tag-status-light"></span>
+          <span class="tag-title">CRAFTORA 3D</span>
+          <span class="tag-sep">|</span>
+          <span class="tag-sub">DIGITAL FABRICATION STUDIO</span>
+        </div>
+        <!-- Free delivery amount from Admin → Store settings (FREE_DELIVERY) -->
+        <a class="hero-delivery-tag" routerLink="/shop">
+          <i class="pi pi-truck" aria-hidden="true"></i>
+          <span>FREE DELIVERY ON ₹{{ storeSettings.freeDeliveryMin() }}+</span>
+        </a>
       </div>
 
       <!-- Main Headline -->

@@ -1,6 +1,12 @@
 <div class="checkout-page">
   <div class="container">
 
+    <!-- STORE OFFLINE: orders paused by the owner -->
+    <div class="store-offline-note" *ngIf="!storeSettings.storeOnline() && !placedOrder" role="status">
+      <i class="pi pi-moon" aria-hidden="true"></i>
+      <span>{{ storeSettings.offlineMessage() }}</span>
+    </div>
+
     <!-- PAGE HEADER -->
     <header class="checkout-header">
       <div class="checkout-eyebrow">
@@ -105,13 +111,27 @@
                 </span>
               </div>
 
+              <!-- Gift wrap (same as cart rows) -->
+              <label class="gift-check" [class.is-on]="isGiftWrapped(directItem)">
+                <input type="checkbox" [checked]="isGiftWrapped(directItem)" (change)="toggleItemGiftWrap(directItem)" />
+                <span class="gift-check-box" aria-hidden="true"><i class="pi pi-check"></i></span>
+                <svg class="gift-mini" viewBox="0 0 48 48" aria-hidden="true">
+                    <rect x="7" y="20" width="34" height="22" rx="3" fill="#14b8a6"/>
+                    <rect x="5" y="14" width="38" height="9" rx="2.5" fill="#2dd4bf"/>
+                    <rect x="21" y="14" width="6" height="28" fill="#e11d48"/>
+                    <g class="gift-bow"><path d="M24 14c-3-6-11-8-12-3-1 4 6 4 12 3z" fill="#fb7185"/><path d="M24 14c3-6 11-8 12-3 1 4-6 4-12 3z" fill="#fb7185"/><circle cx="24" cy="14" r="2.6" fill="#be123c"/></g>
+                  </svg>
+                <span class="gift-check-text">Gift wrap</span>
+                <span class="gift-check-price">+₹{{ storeSettings.giftWrapFee() * directItem.quantity }}<small *ngIf="directItem.quantity > 1"> ({{ directItem.quantity }} × ₹{{ storeSettings.giftWrapFee() }})</small></span>
+              </label>
+
               <div class="direct-action-row">
                 <!-- Quantity Controls Right on Checkout -->
                 <div class="qty-control-pill">
                   <button 
                     type="button" 
                     (click)="decreaseQuantity(directItem)" 
-                    [disabled]="directItem.quantity <= 1"
+                    [disabled]="directItem.quantity <= 1 || isQuantityLocked(directItem)"
                     title="Decrease quantity"
                     aria-label="Decrease quantity">
                     <i class="pi pi-minus"></i>
@@ -120,6 +140,7 @@
                   <button 
                     type="button" 
                     (click)="increaseQuantity(directItem)" 
+                    [disabled]="isQuantityLocked(directItem)"
                     title="Increase quantity"
                     aria-label="Increase quantity">
                     <i class="pi pi-plus"></i>
@@ -150,15 +171,28 @@
                   <span class="meta-dot">·</span>
                   <span class="meta-price">₹{{ item.product.price }}</span>
                 </div>
+                <!-- Gift wrap this product (₹ per unit, store setting GIFT_WRAP_FEE) -->
+                <label class="gift-check" [class.is-on]="isGiftWrapped(item)">
+                  <input type="checkbox" [checked]="isGiftWrapped(item)" (change)="toggleItemGiftWrap(item)" />
+                  <span class="gift-check-box" aria-hidden="true"><i class="pi pi-check"></i></span>
+                  <svg class="gift-mini" viewBox="0 0 48 48" aria-hidden="true">
+                      <rect x="7" y="20" width="34" height="22" rx="3" fill="#14b8a6"/>
+                      <rect x="5" y="14" width="38" height="9" rx="2.5" fill="#2dd4bf"/>
+                      <rect x="21" y="14" width="6" height="28" fill="#e11d48"/>
+                      <g class="gift-bow"><path d="M24 14c-3-6-11-8-12-3-1 4 6 4 12 3z" fill="#fb7185"/><path d="M24 14c3-6 11-8 12-3 1 4-6 4-12 3z" fill="#fb7185"/><circle cx="24" cy="14" r="2.6" fill="#be123c"/></g>
+                    </svg>
+                  <span class="gift-check-text">Gift wrap</span>
+                  <span class="gift-check-price">+₹{{ storeSettings.giftWrapFee() * item.quantity }}<small *ngIf="item.quantity > 1"> ({{ item.quantity }} × ₹{{ storeSettings.giftWrapFee() }})</small></span>
+                </label>
               </div>
 
               <!-- Quantity Controls -->
               <div class="qty-control-pill mini">
-                <button type="button" (click)="decreaseQuantity(item)" [disabled]="item.quantity <= 1" aria-label="Decrease">
+                <button type="button" (click)="decreaseQuantity(item)" [disabled]="item.quantity <= 1 || isQuantityLocked(item)" aria-label="Decrease">
                   <i class="pi pi-minus"></i>
                 </button>
                 <span class="qty-number">{{ item.quantity }}</span>
-                <button type="button" (click)="increaseQuantity(item)" aria-label="Increase">
+                <button type="button" (click)="increaseQuantity(item)" [disabled]="isQuantityLocked(item)" aria-label="Increase">
                   <i class="pi pi-plus"></i>
                 </button>
               </div>
@@ -278,14 +312,17 @@
                 <div class="shipping-title-row">
                   <span class="shipping-name">Standard Delivery (Pan-India)</span>
                   <span class="shipping-cost" [class.free]="shippingFee === 0 && selectedShippingMethod === 'STANDARD'">
-                    {{ (shippingFee === 0 && selectedShippingMethod === 'STANDARD') ? 'FREE' : '₹99' }}
+                    {{ (shippingFee === 0 && selectedShippingMethod === 'STANDARD') ? 'FREE' : '₹' + storeSettings.standardDeliveryFee() }}
                   </span>
                 </div>
                 <p class="shipping-desc">
                   Estimated delivery in 3–5 business days. Safe protective packaging & door-to-door courier tracking.
                 </p>
-                <span class="free-sub-note" *ngIf="subtotal >= 999">
-                  <i class="pi pi-sparkles"></i> Free delivery applied for orders above ₹999!
+                <span class="free-sub-note" *ngIf="subtotal >= storeSettings.freeDeliveryMin()">
+                  <i class="pi pi-sparkles"></i> Free delivery on orders of ₹{{ storeSettings.freeDeliveryMin() }} or more!
+                </span>
+                <span class="free-sub-note" *ngIf="subtotal > 0 && subtotal < storeSettings.freeDeliveryMin()">
+                  <i class="pi pi-info-circle"></i> Add ₹{{ storeSettings.freeDeliveryMin() - subtotal }} more for free delivery.
                 </span>
                 <span class="free-sub-note" *ngIf="appliedOffer?.type === 'FREE_DELIVERY'">
                   <i class="pi pi-tag"></i> Free delivery promo ({{ appliedOffer?.code }}) applied!
@@ -308,7 +345,7 @@
                     Express 3D Studio Dispatch
                     <span class="speed-pill"><i class="pi pi-bolt"></i> Priority Print</span>
                   </span>
-                  <span class="shipping-cost">₹199</span>
+                  <span class="shipping-cost">₹{{ storeSettings.expressDeliveryFee() }}</span>
                 </div>
                 <p class="shipping-desc">
                   Estimated delivery in 1–2 business days. Slicing priority at top of print farm queue & express air courier.
@@ -316,6 +353,7 @@
               </div>
             </label>
           </div>
+
         </section>
 
       </div>
@@ -394,6 +432,11 @@
               <span class="line-val">- ₹{{ discountAmount }}</span>
             </div>
 
+            <div class="price-line gift-line" *ngIf="giftWrapCharge > 0">
+              <span class="line-label"><i class="pi pi-gift"></i> Gift wrap × {{ giftWrapItems }}</span>
+              <span class="line-val">₹{{ giftWrapCharge }}</span>
+            </div>
+
             <div class="price-line">
               <span class="line-label">Delivery / Shipping</span>
               <span class="line-val" [class.free]="shippingFee === 0">
@@ -417,7 +460,7 @@
             type="button" 
             class="btn-continue-payment" 
             (click)="continueToPayment()"
-            [disabled]="activeCheckoutItems.length === 0">
+            [disabled]="activeCheckoutItems.length === 0 || !storeSettings.storeOnline()">
             <span>Continue to Payment</span>
             <i class="pi pi-arrow-right"></i>
           </button>
@@ -570,9 +613,11 @@
               <div 
                 class="payment-mode-card" 
                 [class.is-selected]="selectedPaymentMethod === 'COD'" 
-                (click)="selectedPaymentMethod = 'COD'">
+                [class.is-unavailable]="!codAllowed"
+                [attr.aria-disabled]="!codAllowed"
+                (click)="selectCod()">
                 <div class="mode-radio">
-                  <input type="radio" name="paymentOption" [checked]="selectedPaymentMethod === 'COD'" />
+                  <input type="radio" name="paymentOption" [checked]="selectedPaymentMethod === 'COD'" [disabled]="!codAllowed" />
                 </div>
                 <div class="mode-icon-box cod">
                   <i class="pi pi-truck"></i>
@@ -582,9 +627,16 @@
                     <span class="mode-title">Cash / UPI on Delivery</span>
                     <span class="mode-badge amber">Pay at Doorstep</span>
                   </div>
-                  <p class="mode-desc">Pay securely with cash or UPI QR upon delivery at your doorstep</p>
+                  <p class="mode-desc" *ngIf="codAllowed">Pay securely with cash or UPI QR upon delivery at your doorstep</p>
+                  <p class="mode-desc cod-unavailable" *ngIf="!codAllowed">
+                    <i class="pi pi-info-circle" aria-hidden="true"></i>
+                    Not available for {{ selectedAddress?.state || 'this address' }}. COD is available only in {{ storeSettings.codStatesLabel() || 'selected states' }}.
+                  </p>
                 </div>
               </div>
+              <p class="cod-notice" *ngIf="codNotice" role="status">
+                <i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ codNotice }}
+              </p>
 
             </div>
 
@@ -635,6 +687,10 @@
                 <span>Discount</span>
                 <span>- ₹{{ discountAmount }}</span>
               </div>
+              <div class="price-line gift-line" *ngIf="giftWrapCharge > 0">
+                <span><i class="pi pi-gift"></i> Gift wrap × {{ giftWrapItems }}</span>
+                <span>₹{{ giftWrapCharge }}</span>
+              </div>
               <div class="price-line">
                 <span>Delivery</span>
                 <span>{{ shippingFee === 0 ? 'FREE' : '₹' + shippingFee }}</span>
@@ -644,6 +700,11 @@
                 <span class="total-val">₹{{ grandTotal }}</span>
               </div>
             </div>
+
+            <p class="policy-agree">
+              By placing this order you agree to our <a routerLink="/terms" target="_blank">Terms</a> and
+              <a routerLink="/refund-policy" target="_blank">Refund &amp; Cancellation policy</a>.
+            </p>
 
             <!-- Primary Payment Button -->
             <button 
@@ -746,6 +807,7 @@
                     <span>Finish: {{ it.selectedColor }}</span>
                     <span>·</span>
                     <span>Qty: {{ it.quantity }}</span>
+                    <span class="gift-tag" *ngIf="it.giftWrap">🎁 Gift wrapped</span>
                   </div>
                 </div>
                 <div class="item-price">₹{{ it.product.price * it.quantity }}</div>
@@ -1020,7 +1082,7 @@
       class="mobile-bar-btn" 
       *ngIf="currentStep <= 2"
       (click)="continueToPayment()"
-      [disabled]="activeCheckoutItems.length === 0">
+      [disabled]="activeCheckoutItems.length === 0 || !storeSettings.storeOnline()">
       <span>Continue to Payment</span>
       <i class="pi pi-arrow-right"></i>
     </button>

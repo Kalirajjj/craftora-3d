@@ -1,0 +1,177 @@
+<section class="admin-page-content">
+  <span class="eyebrow">CATALOGUE</span>
+  <h1>Categories</h1>
+  <p class="page-lead">Create the categories you choose in the product form. Each category's picture is shown in the "Shop by Category" section of the home page.</p>
+  <p class="notice success" *ngIf="successMessage">{{ successMessage }}</p>
+  <p class="notice error" *ngIf="errorMessage">{{ errorMessage }}</p>
+
+  <div class="view-switch-bar" *ngIf="view === 'form'">
+    <button type="button" class="btn-view-all" (click)="showList()">
+      <i class="pi pi-list" aria-hidden="true"></i> View all categories <span class="view-count">{{ categories.length }}</span>
+    </button>
+  </div>
+
+  <form class="admin-form" *ngIf="view === 'form'" (ngSubmit)="save(categoryNgForm)" #categoryNgForm="ngForm">
+    <h2 class="form-title">{{ editing ? 'Edit category' : 'New category' }}</h2>
+    <label><span>Category name *</span><input type="text" name="name" [(ngModel)]="form.name" required maxlength="120" placeholder="Home Décor" /></label>
+    <label><span>Short description <small>Shown under the name on the home page</small></span><textarea name="description" [(ngModel)]="form.description" rows="2" maxlength="500" placeholder="Lamps, vases and planters for your living space."></textarea></label>
+
+    <div class="category-image-field">
+      <span class="field-label">Category image <small>JPEG, PNG or WebP, up to 5 MB. A wide picture (about 16:10) looks best.</small></span>
+      <div class="category-image-row">
+        <div class="category-image-preview" [class.empty]="!shownImage">
+          <img *ngIf="shownImage" [src]="shownImage" alt="Category image preview" />
+          <i *ngIf="!shownImage" class="pi pi-image" aria-hidden="true"></i>
+        </div>
+        <div class="category-image-actions">
+          <label class="button image-picker-button file-button">
+            <i class="pi pi-upload" aria-hidden="true"></i> {{ shownImage ? 'Change image' : 'Upload image' }}
+            <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onImageSelected($event)" />
+          </label>
+          <button *ngIf="shownImage" type="button" class="link-button" (click)="clearImage()">Remove image</button>
+          <small *ngIf="!shownImage">Without an image, the card shows an icon.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-column">
+      <label><span>Display order <small>Lower numbers come first</small></span><input type="number" name="displayOrder" [(ngModel)]="form.displayOrder" min="0" max="9999" /></label>
+      <div class="check-row align-end"><label><input type="checkbox" name="active" [(ngModel)]="form.active" /> Show in store</label></div>
+    </div>
+
+    <div class="form-actions">
+      <button *ngIf="editing" type="button" class="cancel-link link-button" (click)="cancelEdit(categoryNgForm)">Cancel</button>
+      <button class="button primary" type="submit" [disabled]="categoryNgForm.invalid || isBusy">
+        {{ isBusy ? 'Saving…' : editing ? 'Save changes' : 'Create category' }}
+      </button>
+    </div>
+  </form>
+
+  <ng-container *ngIf="view === 'list'">
+  <div class="view-switch-bar is-list">
+    <button type="button" class="btn-back-form" (click)="showForm()">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i> Back to form
+    </button>
+  </div>
+  <h2 class="list-title">All categories <span *ngIf="categories.length">({{ categories.length }})</span></h2>
+  <p class="page-lead" *ngIf="isLoading">Loading categories…</p>
+  <p class="page-lead" *ngIf="!isLoading && !categories.length && !errorMessage">No categories yet. Go back to the form to add one.</p>
+
+  <div class="category-list" *ngIf="categories.length">
+    <article class="category-row" *ngFor="let c of pagedCategories" [class.is-editing]="editing?.id === c.id">
+      <div class="row-thumb">
+        <img *ngIf="c.imageUrl" [src]="c.imageUrl" [alt]="c.name" (error)="onImageError($event)" />
+        <i *ngIf="!c.imageUrl" class="pi pi-box" aria-hidden="true"></i>
+      </div>
+      <div class="row-info">
+        <strong>{{ c.name }}</strong>
+        <span class="row-meta">
+          {{ c.productCount }} product{{ c.productCount === 1 ? '' : 's' }} · order {{ c.displayOrder }}
+          <span class="status-tag" [class.hidden-tag]="!c.active">{{ c.active ? 'Visible' : 'Hidden' }}</span>
+          <span class="status-tag hidden-tag" *ngIf="c.active && c.productCount === 0" title="Categories appear on the home page once they have a product">Not on home page yet</span>
+        </span>
+      </div>
+      <div class="actions-group">
+        <button
+          type="button"
+          class="action-btn edit-btn"
+          (click)="edit(c)"
+          [disabled]="isBusy"
+          title="Edit category"
+          [attr.aria-label]="'Edit ' + c.name"
+        >
+          <i class="pi pi-pencil" aria-hidden="true"></i>
+          <span>Edit</span>
+        </button>
+        <a
+          [routerLink]="['/shop']"
+          [queryParams]="{ category: c.name }"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="action-btn view-btn"
+          title="View in store (opens in new tab)"
+          [attr.aria-label]="'View ' + c.name + ' in store'"
+        >
+          <i class="pi pi-external-link" aria-hidden="true"></i>
+          <span>View</span>
+        </a>
+        <button
+          type="button"
+          class="action-btn delete-btn"
+          (click)="openDeleteModal(c)"
+          [disabled]="isBusy"
+          title="Delete category"
+          [attr.aria-label]="'Delete ' + c.name"
+        >
+          <i class="pi pi-trash" aria-hidden="true"></i>
+          <span>Delete</span>
+        </button>
+      </div>
+    </article>
+
+    <app-list-pager [total]="categories.length" [(page)]="page" label="categories"></app-list-pager>
+  </div>
+  </ng-container>
+
+  <!-- Delete Confirmation Modal Dialog (same as Product List) -->
+  <div
+    class="modal-backdrop"
+    *ngIf="categoryToDelete"
+    (click)="closeDeleteModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-category-title"
+  >
+    <div class="modal-dialog" (click)="$event.stopPropagation()">
+      <div class="modal-danger-icon">
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      </div>
+
+      <div class="modal-header">
+        <h2 id="delete-category-title">{{ categoryToDelete.productCount > 0 ? 'Category in use' : 'Delete Category?' }}</h2>
+        <p class="modal-lead" *ngIf="categoryToDelete.productCount === 0">
+          Are you sure you want to permanently delete <strong>{{ categoryToDelete.name }}</strong>? This action cannot be undone and its image will be removed.
+        </p>
+        <p class="modal-lead" *ngIf="categoryToDelete.productCount > 0">
+          <strong>{{ categoryToDelete.name }}</strong> has {{ categoryToDelete.productCount }} product{{ categoryToDelete.productCount === 1 ? '' : 's' }}, so it can't be deleted. Move those products to another category first, or edit this category and untick "Show in store" to hide it.
+        </p>
+      </div>
+
+      <div class="delete-preview-card">
+        <img *ngIf="categoryToDelete.imageUrl" [src]="categoryToDelete.imageUrl" [alt]="categoryToDelete.name" (error)="onImageError($event)" />
+        <span *ngIf="!categoryToDelete.imageUrl" class="preview-placeholder" aria-hidden="true"><i class="pi pi-th-large"></i></span>
+        <div class="preview-info">
+          <strong>{{ categoryToDelete.name }}</strong>
+          <span class="preview-cat">{{ categoryToDelete.active ? 'Visible in store' : 'Hidden from store' }}</span>
+          <span class="preview-price">{{ categoryToDelete.productCount }} product{{ categoryToDelete.productCount === 1 ? '' : 's' }}</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-cancel" (click)="closeDeleteModal()" [disabled]="isDeleting">
+          {{ categoryToDelete.productCount > 0 ? 'Close' : 'No, Cancel' }}
+        </button>
+        <button
+          *ngIf="categoryToDelete.productCount > 0"
+          type="button"
+          class="btn-modal-edit"
+          (click)="editFromModal()"
+        >
+          <i class="pi pi-pencil" aria-hidden="true"></i>
+          <span>Edit category</span>
+        </button>
+        <button
+          *ngIf="categoryToDelete.productCount === 0"
+          type="button"
+          class="btn-modal-delete"
+          (click)="confirmDelete()"
+          [disabled]="isDeleting"
+        >
+          <i class="pi pi-spin pi-spinner" *ngIf="isDeleting" aria-hidden="true"></i>
+          <i class="pi pi-trash" *ngIf="!isDeleting" aria-hidden="true"></i>
+          <span>{{ isDeleting ? 'Deleting…' : 'Yes, Delete' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

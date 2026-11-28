@@ -1,18 +1,20 @@
+import { ListPagerComponent } from '../../../../components/list-pager/list-pager.component';
 import { Component, OnInit, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ProductService } from '../../../../services/product.service';
-import { Product } from '../../../../models/product.model';
+import { CUSTOMIZATION_TYPE_LABELS, Product } from '../../../../models/product.model';
 
 @Component({
   selector: 'app-admin-product-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, ListPagerComponent],
   templateUrl: './admin-product-list.component.html',
   styleUrls: ['./admin-product-list.component.css']
 })
 export class AdminProductListComponent implements OnInit {
+  readonly typeLabels = CUSTOMIZATION_TYPE_LABELS;
   private productsApi = inject(ProductService);
 
   products: Product[] = [];
@@ -25,6 +27,10 @@ export class AdminProductListComponent implements OnInit {
   selectedCategory = 'ALL';
   selectedStock = 'ALL'; // 'ALL' | 'IN_STOCK' | 'OUT_OF_STOCK'
   sortBy = 'DEFAULT'; // 'DEFAULT' | 'PRICE_LOW' | 'PRICE_HIGH' | 'NAME_ASC' | 'NAME_DESC'
+
+  // Pagination (same as Categories): 10 per page, reset to the first page when filters change
+  readonly pageSize = 10;
+  page = 0;
 
   // Delete modal state
   productToDelete: Product | null = null;
@@ -114,6 +120,36 @@ export class AdminProductListComponent implements OnInit {
     return list;
   }
 
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredProducts.length / this.pageSize));
+  }
+
+  /** Current page, kept in range when products are deleted or filtered. */
+  get currentPage(): number {
+    return Math.min(this.page, this.totalPages - 1);
+  }
+
+  get pagedProducts(): Product[] {
+    const start = this.currentPage * this.pageSize;
+    return this.filteredProducts.slice(start, start + this.pageSize);
+  }
+
+  get rangeStart(): number {
+    return this.filteredProducts.length ? this.currentPage * this.pageSize + 1 : 0;
+  }
+
+  get rangeEnd(): number {
+    return Math.min((this.currentPage + 1) * this.pageSize, this.filteredProducts.length);
+  }
+
+  previousPage(): void {
+    this.page = Math.max(0, this.currentPage - 1);
+  }
+
+  nextPage(): void {
+    this.page = Math.min(this.totalPages - 1, this.currentPage + 1);
+  }
+
   get hasActiveFilters(): boolean {
     return Boolean(
       this.searchQuery.trim() ||
@@ -128,10 +164,12 @@ export class AdminProductListComponent implements OnInit {
     this.selectedCategory = 'ALL';
     this.selectedStock = 'ALL';
     this.sortBy = 'DEFAULT';
+    this.page = 0;
   }
 
   filterByStock(status: 'ALL' | 'IN_STOCK' | 'OUT_OF_STOCK'): void {
     this.selectedStock = status;
+    this.page = 0;
   }
 
   openDeleteModal(product: Product): void {

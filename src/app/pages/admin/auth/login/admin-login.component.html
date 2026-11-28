@@ -1,10 +1,44 @@
-<main class="login-page"><section class="login-card">
-  <a class="back-link" routerLink="/">← Back to Craftora 3D</a><span class="eyebrow">CRAFTORA 3D ADMIN</span>
-  <h1>Welcome back</h1><p>Sign in to manage your product catalogue.</p>
-  <form (ngSubmit)="signIn()" #loginForm="ngForm">
-    <label>Username<input type="text" name="username" [(ngModel)]="username" autocomplete="username" required /></label>
-    <label>Password<span class="password-field"><input [type]="showPassword ? 'text' : 'password'" name="password" [(ngModel)]="password" autocomplete="current-password" required /><button class="password-toggle" type="button" (click)="togglePasswordVisibility()" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'" [attr.aria-pressed]="showPassword"><i class="pi" [class.pi-eye]="!showPassword" [class.pi-eye-slash]="showPassword" aria-hidden="true"></i></button></span></label>
-    <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
-    <button type="submit" [disabled]="loginForm.invalid || isBusy">{{ isBusy ? 'Signing in…' : 'Admin Login' }}</button>
-  </form>
-</section></main>
+<main class="auth-shell">
+  <section class="auth-form-col">
+    <div class="auth-form-inner">
+      <a class="auth-brand" routerLink="/" aria-label="Craftora 3D store">
+        <img src="images/logo.svg" alt="" width="28" height="28" />
+        <span>Craftora 3D</span>
+      </a>
+
+      <span class="admin-chip"><i class="pi pi-lock" aria-hidden="true"></i> Admin area</span>
+      <h1>Studio sign in</h1>
+      <p>Manage products, orders, offers and custom quote requests.</p>
+
+      <form (ngSubmit)="signIn()" #loginForm="ngForm">
+        <label for="admin-username">Username</label>
+        <input id="admin-username" type="text" name="username" [(ngModel)]="username" autocomplete="username" required />
+
+        <label for="admin-password">Password</label>
+        <span class="password-field">
+          <input id="admin-password" [type]="showPassword ? 'text' : 'password'" name="password" [(ngModel)]="password" autocomplete="current-password" required />
+          <button class="password-toggle" type="button" (click)="togglePasswordVisibility()" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'" [attr.aria-pressed]="showPassword">
+            <i class="pi" [class.pi-eye]="!showPassword" [class.pi-eye-slash]="showPassword" aria-hidden="true"></i>
+          </button>
+        </span>
+
+        <p class="account-error" *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+        <button class="account-submit" type="submit" [disabled]="loginForm.invalid || isBusy">
+          <i class="pi pi-spin pi-spinner" *ngIf="isBusy" aria-hidden="true"></i>
+          {{ isBusy ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
+
+      <p class="admin-switch">Shopping with us? <a routerLink="/account/login">Customer sign in</a></p>
+      <a class="back-login" routerLink="/">Back to the store</a>
+    </div>
+  </section>
+
+  <aside class="auth-art-col" aria-hidden="true">
+    <app-print-build-art
+      variant="studio"
+      badge="Staff only"
+      heading="The Craftora studio"
+      text="Every product, order and quote you manage here ends up on a print bed like this one."></app-print-build-art>
+  </aside>
+</main>

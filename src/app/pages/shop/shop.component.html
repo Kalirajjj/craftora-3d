@@ -43,7 +43,7 @@
         <span class="stat-divider"></span>
         <div class="stat-chip">
           <i class="pi pi-truck"></i>
-          <span>Free Shipping &gt; ₹999</span>
+          <span>Free delivery from ₹{{ storeSettings.freeDeliveryMin() }}</span>
         </div>
         <span class="stat-divider"></span>
         <div class="stat-chip">
@@ -51,6 +51,9 @@
           <span>100% Quality Guaranteed</span>
         </div>
       </div>
+      <button type="button" class="jump-to-products" (click)="scrollToProducts()">
+        Browse all products <i class="pi pi-arrow-down" aria-hidden="true"></i>
+      </button>
     </div>
   </header>
 
@@ -89,10 +92,10 @@
           <div class="spotlight-content">
             <div class="spotlight-meta">
               <span class="spotlight-cat">{{ featuredHero.category }}</span>
-              <div class="spotlight-rating" *ngIf="featuredHero.rating">
+              <div class="spotlight-rating" *ngIf="featuredHero.rating && featuredHero.reviewCount">
                 <i class="pi pi-star-fill"></i>
                 <span>{{ featuredHero.rating }}</span>
-                <small>({{ featuredHero.reviewCount || 40 }} reviews)</small>
+                <small>({{ featuredHero.reviewCount }} {{ featuredHero.reviewCount === 1 ? 'review' : 'reviews' }})</small>
               </div>
             </div>
 
@@ -397,7 +400,7 @@
     <!-- =========================================================================
          5 · Product Grid
          ========================================================================== -->
-    <main class="products-container" role="main">
+    <main class="products-container" role="main" id="all-products">
       <!-- Loading Skeleton -->
       <div class="products-grid skeleton-grid" *ngIf="isLoading">
         <div class="skeleton-card" *ngFor="let i of [1,2,3,4,5,6,7,8]">
@@ -422,7 +425,21 @@
       </div>
 
       <!-- Empty Results State -->
-      <div class="empty-state-box" *ngIf="!isLoading && filteredProducts.length === 0">
+      <div class="empty-state-box" *ngIf="!isLoading && loadError" role="alert">
+        <div class="empty-icon-wrap">
+          <i class="pi pi-wifi"></i>
+        </div>
+        <h3 class="empty-title">We couldn't load our creations</h3>
+        <p class="empty-desc">
+          Please check your internet connection and try again. If it keeps happening, contact us and we'll help you order.
+        </p>
+        <button type="button" class="btn-reset-all-primary" (click)="loadProducts()">
+          <i class="pi pi-refresh"></i>
+          <span>Try again</span>
+        </button>
+      </div>
+
+      <div class="empty-state-box" *ngIf="!isLoading && !loadError && filteredProducts.length === 0">
         <div class="empty-icon-wrap">
           <i class="pi pi-search"></i>
         </div>
@@ -553,10 +570,10 @@
         <div class="modal-info-pane">
           <div class="modal-meta-row">
             <span class="modal-category">{{ selectedQuickProduct.category }}</span>
-            <div class="modal-rating" *ngIf="selectedQuickProduct.rating">
+            <div class="modal-rating" *ngIf="selectedQuickProduct.rating && selectedQuickProduct.reviewCount">
               <i class="pi pi-star-fill"></i>
               <span>{{ selectedQuickProduct.rating }}</span>
-              <small>({{ selectedQuickProduct.reviewCount || 35 }} reviews)</small>
+              <small>({{ selectedQuickProduct.reviewCount }} {{ selectedQuickProduct.reviewCount === 1 ? 'review' : 'reviews' }})</small>
             </div>
           </div>
 

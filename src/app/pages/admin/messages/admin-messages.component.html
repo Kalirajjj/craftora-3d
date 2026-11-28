@@ -1,17 +1,10 @@
 <section class="admin-messages-page">
-  <!-- Page Header -->
-  <div class="page-header">
-    <div class="header-content">
-      <div class="header-eyebrow">
-        <span class="eyebrow-pill">
-          <i class="pi pi-inbox" aria-hidden="true"></i>
-          <span>Inbox & Inquiries</span>
-        </span>
-      </div>
-      <h1 class="page-title">Customer Messages</h1>
-      <p class="page-subtitle">
-        Review, manage, and respond to incoming inquiries submitted through your website's contact form.
-      </p>
+  <!-- Page Header (same style as the other admin pages) -->
+  <div class="messages-header">
+    <div class="header-titles">
+      <span class="eyebrow"><i class="pi pi-inbox" aria-hidden="true"></i> INBOX &amp; INQUIRIES</span>
+      <h1>Customer Messages</h1>
+      <p class="page-lead">Review, manage, and respond to incoming inquiries submitted through your website's contact form.</p>
     </div>
 
     <div class="header-actions">
@@ -241,51 +234,7 @@
       </table>
     </div>
 
-    <!-- Table Footer with Pagination -->
-    <div class="table-footer">
-      <div class="footer-meta">
-        Showing <strong>{{ (currentPage - 1) * pageSize + 1 }}</strong> to
-        <strong>{{ (currentPage * pageSize) > filteredMessages.length ? filteredMessages.length : (currentPage * pageSize) }}</strong>
-        of <strong>{{ filteredMessages.length }}</strong>
-        {{ filteredMessages.length === 1 ? 'message' : 'messages' }}
-      </div>
-
-      <div class="pagination-controls" *ngIf="totalPages > 1">
-        <button
-          type="button"
-          class="page-nav-btn"
-          (click)="previousPage()"
-          [disabled]="currentPage === 1"
-          aria-label="Previous Page"
-          title="Previous Page"
-        >
-          <i class="pi pi-chevron-left" aria-hidden="true"></i>
-        </button>
-
-        <div class="page-pills">
-          <button
-            *ngFor="let p of pages"
-            type="button"
-            class="page-pill"
-            [class.active]="p === currentPage"
-            (click)="goToPage(p)"
-          >
-            {{ p }}
-          </button>
-        </div>
-
-        <button
-          type="button"
-          class="page-nav-btn"
-          (click)="nextPage()"
-          [disabled]="currentPage === totalPages"
-          aria-label="Next Page"
-          title="Next Page"
-        >
-          <i class="pi pi-chevron-right" aria-hidden="true"></i>
-        </button>
-      </div>
-    </div>
+    <app-list-pager [total]="filteredMessages.length" [pageSize]="pageSize" [page]="currentPage - 1" (pageChange)="goToPage($event + 1)" label="messages"></app-list-pager>
   </div>
 
   <!-- =========================================================================

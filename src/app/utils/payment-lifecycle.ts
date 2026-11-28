@@ -276,6 +276,23 @@ export class PaymentLifecycleManager {
   }
 
   /**
+   * Called when the server confirms the order without an online payment step
+   * (Cash / UPI on Delivery, or an idempotent retry of an already-paid order).
+   * Moves straight to success from any non-terminal state of the current attempt.
+   */
+  onOrderConfirmed(attemptId: number, message?: string): boolean {
+    if (attemptId !== this._attemptId || this._state === 'PAYMENT_SUCCESS') {
+      return false;
+    }
+    this._state = 'PAYMENT_SUCCESS';
+    this._isProcessing = false;
+    this._canRetry = false;
+    this._statusMessage = message || 'Order confirmed successfully!';
+    this._failureReason = '';
+    return true;
+  }
+
+  /**
    * User manually cancels an in-flight initialization attempt (e.g. network hang recovery).
    */
   cancelPendingAttempt(attemptId?: number, reason?: string): boolean {

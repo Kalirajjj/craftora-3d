@@ -272,6 +272,9 @@ export class ProductReviewsComponent implements OnInit {
     event.preventDefault();
   }
 
+  /** Number of photos still uploading (submit waits for them). */
+  uploadingPhotos = 0;
+
   private processImageFiles(files: File[]): void {
     const remainingSlots = 5 - this.formImages.length;
     if (remainingSlots <= 0) {
@@ -290,13 +293,16 @@ export class ProductReviewsComponent implements OnInit {
         continue;
       }
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        if (e.target?.result && this.formImages.length < 5) {
-          this.formImages.push(e.target.result as string);
+      // Upload to Craftora's storage; the review only stores the returned photo address
+      this.uploadingPhotos++;
+      this.reviewService.uploadPhoto(file).subscribe(url => {
+        this.uploadingPhotos--;
+        if (url && this.formImages.length < 5) {
+          this.formImages.push(url);
+        } else if (!url) {
+          this.formError = `Could not upload "${file.name}". Please try again.`;
         }
-      };
-      reader.readAsDataURL(file);
+      });
     }
   }
 
@@ -319,6 +325,11 @@ export class ProductReviewsComponent implements OnInit {
 
     if (!this.formComment.trim()) {
       this.formError = 'Please write a review comment.';
+      return;
+    }
+
+    if (this.uploadingPhotos > 0) {
+      this.formError = 'Please wait for your photos to finish uploading.';
       return;
     }
 
@@ -393,7 +404,10 @@ export class ProductReviewsComponent implements OnInit {
   // =========================================================================
   markReviewHelpful(review: Review): void {
     this.reviewService.markHelpful(review.id).subscribe(res => {
-      review.helpfulCount = res.helpfulCount;
+      // -1 means "already voted" or "server unavailable": keep the count we're showing
+      if (res.helpfulCount >= 0) {
+        review.helpfulCount = res.helpfulCount;
+      }
     });
   }
 

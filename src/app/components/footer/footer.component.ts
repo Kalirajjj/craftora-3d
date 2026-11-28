@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { StoreSettingsService } from '../../services/store-settings.service';
 
 @Component({
   selector: 'app-footer',
@@ -8,6 +9,12 @@ import { RouterLink } from '@angular/router';
   templateUrl: './footer.component.html',
   styleUrls: ['./footer.component.css']
 })
-export class FooterComponent {
+export class FooterComponent implements OnInit {
+  /** Contact details and business name come from Admin → Store settings. */
+  readonly settings = inject(StoreSettingsService);
   currentYear = new Date().getFullYear();
+
+  ngOnInit(): void {
+    this.settings.load();
+  }
 }

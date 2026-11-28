@@ -81,9 +81,9 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Upload 3D CAD or Sketch (.stl, .obj, .step, .png)</label>
+          <label class="form-label">Upload 3D CAD or Sketch (.stl, .obj, .step, .3mf, .png, .jpg) · max 25 MB</label>
           <div class="file-picker-row">
-            <input #projectFileInput type="file" class="file-input-hidden" (change)="onFileSelected($event)" accept=".stl,.obj,.step,.3mf,.png,.jpg" />
+            <input #projectFileInput type="file" class="file-input-hidden" (change)="onFileSelected($event)" accept=".stl,.obj,.step,.stp,.3mf,.png,.jpg,.jpeg" />
             <button type="button" class="file-choose-button" (click)="projectFileInput.click()"><i class="pi pi-upload" aria-hidden="true"></i> Choose file</button>
             <span class="file-name">{{ uploadedFileName || 'No file chosen' }}</span>
           </div>

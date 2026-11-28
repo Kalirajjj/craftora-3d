@@ -1970,3 +1970,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Personalisation details (what to print) */
+.custom-flag{display:inline-flex;align-items:center;gap:.3rem;margin-top:.25rem;padding:.12rem .45rem;border-radius:999px;background:color-mix(in srgb,var(--accent-color,#00a896) 12%,transparent);color:var(--accent-color,#00a896);font-size:.72rem;font-weight:700;width:fit-content}
+.custom-flag i{font-size:.65rem}
+.custom-print-box{margin:.6rem 0 .5rem;padding:.65rem .75rem;border:1px dashed color-mix(in srgb,var(--accent-color,#00a896) 45%,transparent);border-radius:10px;background:color-mix(in srgb,var(--accent-color,#00a896) 6%,transparent)}
+.custom-print-title{display:flex;align-items:center;gap:.35rem;margin-bottom:.4rem;font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-color,#00a896)}
+.custom-print-box dl{display:grid;grid-template-columns:max-content 1fr;gap:.25rem .75rem;margin:0}
+.custom-print-box dt{color:var(--text-secondary,#64748b);font-size:.8rem}
+.custom-print-box dd{margin:0;font-weight:700;font-size:.9rem;white-space:pre-wrap;word-break:break-word;user-select:all}

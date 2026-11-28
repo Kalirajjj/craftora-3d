@@ -1,18 +1,19 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { Product } from '../models/product.model';
 import { Category } from '../models/category.model';
 import { AdminAuthService } from './admin-auth.service';
+import { CategoryService } from './category.service';
 import { AppConfigService } from './app-config.service';
-import { CURATED_PRODUCTS } from '../data/curated-products';
 
 @Injectable({ providedIn: 'root' })
 export class ProductService {
   private http = inject(HttpClient);
   private adminAuth = inject(AdminAuthService);
   private config = inject(AppConfigService);
+  private categoryApi = inject(CategoryService);
 
   private get apiOrigin(): string {
     return this.config.apiGatewayUrl;
@@ -22,44 +23,16 @@ export class ProductService {
     return this.apiOrigin + '/api/products';
   }
 
+  /**
+   * The catalogue always comes from the backend. If it can't be reached the error is passed on so
+   * pages can show a "couldn't load" message: showing placeholder products would let customers
+   * add items that don't exist.
+   */
   getProducts(): Observable<Product[]> {
     return this.http.get<Product[]>(this.apiUrl).pipe(
-      map(products => {
-        if (!products || products.length === 0) {
-          return CURATED_PRODUCTS;
-        }
-        const enriched = products.map(backendProduct => {
-          const matchingCurated = CURATED_PRODUCTS.find(cp =>
-            Number(cp.id) === Number(backendProduct.id) ||
-            (cp.slug && backendProduct.slug && cp.slug.toLowerCase() === backendProduct.slug.toLowerCase())
-          );
-          const base: Product = matchingCurated ? { ...matchingCurated, ...backendProduct } : { ...backendProduct };
-          base.id = Number(backendProduct.id);
-          base.price = Number(backendProduct.price);
-          if (backendProduct.name) base.name = backendProduct.name;
-          if (backendProduct.slug) base.slug = backendProduct.slug;
-          if (backendProduct.inStock !== undefined) base.inStock = backendProduct.inStock;
-          return this.withAbsoluteImageUrl(base);
-        });
-
-        // If backend has only a subset of products, merge with curated to keep storefront full
-        if (enriched.length < CURATED_PRODUCTS.length) {
-          const existingIds = new Set(enriched.map(p => Number(p.id)));
-          const extra = CURATED_PRODUCTS.filter(cp => !existingIds.has(Number(cp.id)));
-          return [...enriched, ...extra];
-        }
-        return enriched;
-      }),
-      catchError(err => {
-        if (this.config.isProduction) {
-          throw err;
-        }
-        console.warn('Backend product API unavailable, using curated showcase catalogue for development:', err);
-        return of(CURATED_PRODUCTS);
-      })
+      map(products => (products || []).map(p => this.normalise(p)))
     );
   }
-
 
   getProductById(idOrSlug: string | number): Observable<Product> {
     const raw = String(idOrSlug).trim();
@@ -67,30 +40,22 @@ export class ProductService {
     const endpoint = isNumeric ? `${this.apiUrl}/${raw}` : `${this.apiUrl}/slug/${raw.toLowerCase()}`;
 
     return this.http.get<Product>(endpoint).pipe(
-      map(backendProduct => {
-        const matchingCurated = CURATED_PRODUCTS.find(cp =>
-          Number(cp.id) === Number(backendProduct.id) ||
-          (cp.slug && backendProduct.slug && cp.slug.toLowerCase() === backendProduct.slug.toLowerCase())
-        );
-        const enriched: Product = matchingCurated ? { ...matchingCurated, ...backendProduct } : { ...backendProduct };
-        enriched.id = Number(backendProduct.id);
-        enriched.price = Number(backendProduct.price);
-        return this.withAbsoluteImageUrl(enriched);
-      }),
-      catchError(() => {
-        const search = raw.toLowerCase();
-        return this.getProducts().pipe(
-          map(products => {
-            const found = products.find(p => 
-              String(p.id).toLowerCase() === search || 
-              (p.slug && p.slug.toLowerCase() === search)
-            );
-            if (found) return found;
-            throw new Error('Product not found');
-          })
-        );
+      map(p => this.normalise(p)),
+      catchError(err => {
+        // 404 = no such product; anything else (server down, network) is a loading problem.
+        throw new Error(err?.status === 404 ? 'Product not found' : 'Product could not be loaded');
       })
     );
+  }
+
+  private normalise(backendProduct: Product): Product {
+    const p: Product = { ...backendProduct };
+    p.id = Number(backendProduct.id);
+    p.price = Number(backendProduct.price);
+    // Ratings come from real approved reviews; hide them when there are none.
+    p.reviewCount = Number(backendProduct.reviewCount || 0);
+    p.rating = p.reviewCount > 0 && backendProduct.rating != null ? Number(backendProduct.rating) : undefined;
+    return this.withAbsoluteImageUrl(p);
   }
 
   getFeaturedProducts(): Observable<Product[]> {
@@ -99,7 +64,20 @@ export class ProductService {
     );
   }
 
+  /**
+   * Categories for the storefront: the ones created on the admin Categories page (with their
+   * pictures and display order), skipping any without products yet. If that list can't be loaded,
+   * the categories are worked out from the products instead.
+   */
   getCategories(): Observable<Category[]> {
+    return this.categoryApi.getPublicCategories().pipe(
+      map(categories => categories.filter(c => c.itemCount > 0)),
+      switchMap(categories => categories.length ? of(categories) : this.categoriesFromProducts()),
+      catchError(() => this.categoriesFromProducts())
+    );
+  }
+
+  private categoriesFromProducts(): Observable<Category[]> {
     return this.getProducts().pipe(map(products => {
       const counts = new Map<string, number>();
       for (const product of products) {
@@ -141,6 +119,23 @@ export class ProductService {
     return this.http.put<Product>(this.apiUrl + '/' + id, formData, {
       headers: this.adminAuth.authorizationHeaders()
     }).pipe(map(saved => this.withAbsoluteImageUrl(saved)));
+  }
+
+  /** Admin: current stock for a product, or null if it has no stock record yet. */
+  getStock(productId: string | number): Observable<{ availableStock: number; reservedStock: number } | null> {
+    return this.http.get<{ availableStock: number; reservedStock: number }>(
+      `${this.apiOrigin}/api/inventory/product/${productId}`, { headers: this.adminAuth.authorizationHeaders() }
+    ).pipe(catchError(err => {
+      if (err?.status === 404) return of(null);
+      throw err;
+    }));
+  }
+
+  /** Admin: set how many units can be sold (creates the stock record if needed). */
+  setStock(productId: string | number, availableStock: number): Observable<unknown> {
+    return this.http.post(`${this.apiOrigin}/api/inventory/stock`,
+      { productId: Number(productId), availableStock },
+      { headers: this.adminAuth.authorizationHeaders() });
   }
 
   deleteProduct(id: string | number): Observable<void> {

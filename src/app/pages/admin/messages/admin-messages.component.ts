@@ -1,3 +1,4 @@
+import { ListPagerComponent } from '../../../components/list-pager/list-pager.component';
 import { Component, OnInit, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +8,7 @@ import { ContactMessage, MessagesListResponse } from '../../../models/contact-me
 @Component({
   selector: 'app-admin-messages',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ListPagerComponent],
   templateUrl: './admin-messages.component.html',
   styleUrls: ['./admin-messages.component.css']
 })
@@ -170,12 +171,9 @@ export class AdminMessagesComponent implements OnInit {
         this.recalculateCounts();
         this.ensureValidPage();
       },
-      error: () => {
-        // Fallback: still update locally if network glitch
-        msg.isRead = newState;
-        msg.read = newState;
-        this.recalculateCounts();
-        this.ensureValidPage();
+      error: err => {
+        // Don't show it as changed when the server didn't save it (it would revert on reload).
+        this.errorMessage = err?.error?.message || err?.error?.detail || 'Could not update the message. Please try again.';
       }
     });
   }

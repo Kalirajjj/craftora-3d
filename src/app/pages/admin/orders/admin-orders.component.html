@@ -278,7 +278,14 @@
   </div>
 
   <!-- Empty State (No orders at all) -->
-  <div class="empty-state-card" *ngIf="!isLoading && orders.length === 0">
+  <div class="empty-state-card" *ngIf="!isLoading && loadError" role="alert">
+    <div class="empty-icon-wrap"><i class="pi pi-exclamation-triangle"></i></div>
+    <h3>Orders couldn't be loaded</h3>
+    <p>The server didn't respond. Check that the backend is running, then try again.</p>
+    <button type="button" class="btn-clear-filters-action" (click)="loadOrders()">Try again</button>
+  </div>
+
+  <div class="empty-state-card" *ngIf="!isLoading && !loadError && orders.length === 0">
     <div class="empty-icon-wrap"><i class="pi pi-shopping-bag"></i></div>
     <h3>No Orders Found</h3>
     <p>There are no customer orders recorded in the system yet.</p>
@@ -322,12 +329,13 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let order of filteredOrders" [class.selected-row]="selectedOrder?.id === order.id">
+          <tr *ngFor="let order of pagedOrders" [class.selected-row]="selectedOrder?.id === order.id">
             <!-- Order ID -->
             <td class="col-id">
               <div class="order-id-badge">
                 <span class="hash-tag">#</span>
                 <strong class="order-id-code">{{ order.id }}</strong>
+                <span class="gift-flag" *ngIf="order.giftWrapFee" title="Has gift wrap">🎁</span>
               </div>
             </td>
 
@@ -356,6 +364,9 @@
                   </span>
                   <span class="product-variant" *ngIf="order.items.length === 1 && order.items[0]?.selectedColor">
                     {{ order.items[0].selectedColor }}
+                  </span>
+                  <span class="custom-flag" *ngIf="hasCustomizedItem(order)" title="This order has personalisation details. Open it to see what to print.">
+                    <i class="pi pi-pencil"></i> Personalised
                   </span>
                 </div>
               </div>
@@ -408,11 +419,12 @@
 
     <!-- Section 20: Mobile Order Cards Fallback -->
     <div class="mobile-orders-cards">
-      <div class="mobile-order-card" *ngFor="let order of filteredOrders" (click)="openOrderDrawer(order)">
+      <div class="mobile-order-card" *ngFor="let order of pagedOrders" (click)="openOrderDrawer(order)">
         <div class="mobile-card-top">
           <div class="mobile-id-wrap">
             <span class="hash-tag">#</span>
             <strong>{{ order.id }}</strong>
+            <span class="gift-flag" *ngIf="order.giftWrapFee" title="Has gift wrap">🎁</span>
           </div>
           <span class="status-badge" [ngClass]="getStatusBadgeClass(order.status)">
             <span class="status-dot"></span>
@@ -450,6 +462,7 @@
         </div>
       </div>
     </div>
+    <app-list-pager [total]="filteredOrders.length" [(page)]="page" label="orders"></app-list-pager>
   </div>
 
   <!-- ========================================================================= -->
@@ -500,10 +513,13 @@
                 id="statusSelect" 
                 [(ngModel)]="statusSelection" 
                 (change)="updateStatus()"
-                [disabled]="isUpdatingStatus || selectedOrder.status === 'Cancelled'"
+                [disabled]="isUpdatingStatus || selectedOrder.status === 'Cancelled' || selectedOrder.status === 'Payment Failed' || selectedOrder.status === 'Expired' || selectedOrder.status === 'Delivered'"
                 class="status-dropdown">
-                <option value="Pending">Pending</option>
-                <option value="Confirmed">Confirmed</option>
+                <!-- Pending / Confirmed are set automatically by checkout and payment -->
+                <option value="Pending" disabled>Pending (awaiting payment)</option>
+                <option value="Confirmed" disabled>Confirmed (paid)</option>
+                <option value="Payment Failed" disabled>Payment Failed</option>
+                <option value="Expired" disabled>Expired</option>
                 <option value="Printing">Printing (Production Started)</option>
                 <option value="Shipped">Shipped (Dispatched)</option>
                 <option value="Delivered">Delivered</option>
@@ -514,16 +530,12 @@
           </div>
 
           <!-- Progressive Workflow Quick Action Buttons -->
-          <div class="progressive-actions-bar" *ngIf="selectedOrder.status !== 'Cancelled'">
-            <button 
-              type="button" 
-              class="btn-step-action btn-to-confirmed" 
-              *ngIf="selectedOrder.status === 'Pending'"
-              (click)="quickStatusTransition('Confirmed')"
-              [disabled]="isUpdatingStatus">
-              <i class="pi pi-check"></i>
-              <span>Confirm Order</span>
-            </button>
+          <div class="progressive-actions-bar" *ngIf="selectedOrder.status !== 'Cancelled' && selectedOrder.status !== 'Payment Failed' && selectedOrder.status !== 'Expired'">
+            <!-- Orders become Confirmed automatically once Razorpay confirms the payment -->
+            <span class="btn-step-action btn-to-confirmed" *ngIf="selectedOrder.status === 'Pending'" style="cursor: default; opacity: 0.75;">
+              <i class="pi pi-clock"></i>
+              <span>Awaiting payment</span>
+            </span>
 
             <button 
               type="button" 
@@ -621,9 +633,9 @@
                 *ngIf="selectedOrder.paymentStatus === 'Refund Pending'" 
                 (click)="markRefundProcessed(selectedOrder)"
                 [disabled]="isUpdatingPayment"
-                title="Confirm refund via payment gateway">
-                <i class="pi pi-check"></i>
-                <span>Mark Refund Processed</span>
+                title="Send the money back through Razorpay">
+                <i class="pi pi-replay"></i>
+                <span>{{ isUpdatingPayment ? 'Refunding…' : 'Issue Refund (Razorpay)' }}</span>
               </button>
             </div>
           </div>
@@ -707,9 +719,19 @@
             <div class="drawer-prod-details">
               <h4 class="prod-name">{{ item.product.name }}</h4>
               <div class="prod-variant-tags">
+                <span class="tag-pill gift-pill" *ngIf="item.giftWrap">🎁 Gift wrap{{ item.quantity > 1 ? ' × ' + item.quantity : '' }}</span>
                 <span class="tag-pill" *ngIf="item.selectedColor">Color: <strong>{{ item.selectedColor }}</strong></span>
                 <span class="tag-pill" *ngIf="item.product.material">Material: {{ item.product.material }}</span>
                 <span class="tag-pill" *ngIf="item.product.dimensions">Dimensions: {{ item.product.dimensions }}</span>
+              </div>
+              <div class="custom-print-box" *ngIf="item.customization?.length">
+                <span class="custom-print-title"><i class="pi pi-pencil"></i> Customer's personalisation</span>
+                <dl>
+                  <ng-container *ngFor="let c of item.customization">
+                    <dt>{{ c.unit ? 'Item ' + c.unit + ' · ' + c.label : c.label }}</dt>
+                    <dd>{{ c.value }}</dd>
+                  </ng-container>
+                </dl>
               </div>
               <div class="prod-qty-calc">
                 <span class="unit-price">₹{{ item.product.price | number }} × {{ item.quantity }}</span>
@@ -728,6 +750,10 @@
           <div class="breakdown-row" *ngIf="selectedOrder.discount">
             <span>Discount ({{ selectedOrder.appliedCoupon || 'Coupon' }})</span>
             <span class="text-green">- ₹{{ selectedOrder.discount | number }}</span>
+          </div>
+          <div class="breakdown-row" *ngIf="selectedOrder.giftWrapFee">
+            <span>🎁 Gift wrap × {{ selectedOrder.giftWrapCount }}</span>
+            <span>₹{{ selectedOrder.giftWrapFee | number }}</span>
           </div>
           <div class="breakdown-row">
             <span>Delivery Fee</span>

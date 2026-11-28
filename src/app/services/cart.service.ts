@@ -1,13 +1,14 @@
 import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { CartItem } from '../models/order.model';
-import { Product } from '../models/product.model';
+import { CustomizationValue, Product, customizationSignature, hasCustomization } from '../models/product.model';
 import { CustomerAuthService } from './customer-auth.service';
 import { OfferService } from './offer.service';
+import { StoreSettingsService } from './store-settings.service';
 import { AppConfigService } from './app-config.service';
 import { Offer } from '../models/offer.model';
-import { CURATED_PRODUCTS } from '../data/curated-products';
 
 @Injectable({
   providedIn: 'root'
@@ -19,7 +20,11 @@ export class CartService {
   private http = inject(HttpClient);
   private customerAuth = inject(CustomerAuthService);
   private offerService = inject(OfferService);
+  private storeSettings = inject(StoreSettingsService);
+  /** Free delivery amount from Admin → Store settings (FREE_DELIVERY). */
+  readonly freeDeliveryMin = this.storeSettings.freeDeliveryMin;
   private config = inject(AppConfigService);
+  private router = inject(Router);
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private get customerCartUrl(): string {
     return `${this.config.apiGatewayUrl}/api/customer/cart`;
@@ -61,7 +66,7 @@ export class CartService {
   deliveryFee = computed(() => {
     const sub = this.subtotal();
     if (sub === 0) return 0;
-    if (sub > 999) return 0;
+    if (sub >= this.storeSettings.freeDeliveryMin()) return 0;
     const offer = this.appliedOffer();
     if (offer && offer.type === 'FREE_DELIVERY') {
       // Check minimum order amount if required
@@ -69,7 +74,7 @@ export class CartService {
         return 0;
       }
     }
-    return 99;
+    return this.storeSettings.standardDeliveryFee();
   });
 
   grandTotal = computed(() => {
@@ -78,16 +83,15 @@ export class CartService {
     return Math.max(0, sub - this.discount() + this.deliveryFee());
   });
 
-  applyCoupon(code: string): { success: boolean; message: string } {
-    const result = this.offerService.validateCouponCode(code, this.subtotal());
-    if (result.valid && result.offer) {
-      this.appliedOffer.set(result.offer);
-      this.couponMessage.set({ type: 'success', text: result.message });
-      return { success: true, message: result.message };
-    } else {
-      this.couponMessage.set({ type: 'error', text: result.message });
-      return { success: false, message: result.message };
-    }
+  applyCoupon(code: string): void {
+    this.offerService.validateCouponCode(code, this.subtotal()).subscribe(result => {
+      if (result.valid && result.offer) {
+        this.appliedOffer.set(result.offer);
+        this.couponMessage.set({ type: 'success', text: result.message });
+      } else {
+        this.couponMessage.set({ type: 'error', text: result.message });
+      }
+    });
   }
 
   removeCoupon(): void {
@@ -96,6 +100,7 @@ export class CartService {
   }
 
   constructor() {
+    this.storeSettings.load();
     this.customerAuth.onLogout(() => {
       this.clearLocalCartOnly();
     });
@@ -152,12 +157,35 @@ export class CartService {
     return { ...product, id };
   }
 
-  setDirectCheckoutItem(product: Product, quantity: number, selectedColor: string = 'Default'): void {
+  /** True if this product asks for personalisation details that have not been given yet. */
+  needsCustomization(product: Product, customization?: CustomizationValue[] | null): boolean {
+    return hasCustomization(product) && !customization?.length
+      && product.customizationFields!.some(field => field.required);
+  }
+
+  /**
+   * Personalised products (e.g. a name keychain) can't be bought from a quick "Add" button,
+   * because the customer has to type the details first. Sends them to the product page with
+   * the customization popup open instead.
+   */
+  private openCustomization(product: Product, action: 'cart' | 'buy'): void {
+    const ref = product.slug || product.id;
+    this.router.navigate(['/product', ref], { queryParams: { customize: action } });
+  }
+
+  /** Returns false (and opens the product's customization popup) if details are still needed. */
+  setDirectCheckoutItem(product: Product, quantity: number, selectedColor: string = 'Default',
+                        customization?: CustomizationValue[]): boolean {
+    if (this.needsCustomization(product, customization)) {
+      this.openCustomization(product, 'buy');
+      return false;
+    }
     const normalized = this.normalizeProduct(product);
     const item: CartItem = {
       product: normalized,
       quantity: Math.max(1, quantity),
-      selectedColor: selectedColor || 'Default'
+      selectedColor: selectedColor || 'Default',
+      ...(customization?.length ? { customization } : {})
     };
     this.directCheckoutItem.set(item);
     if (isPlatformBrowser(this.platformId)) {
@@ -167,6 +195,7 @@ export class CartService {
         console.warn('Could not save direct buy item:', err);
       }
     }
+    return true;
   }
 
   getDirectCheckoutItem(): CartItem | null {
@@ -254,9 +283,11 @@ export class CartService {
             const guestId = Number(guestNormalized.product.id);
             const guestColor = (guestNormalized.selectedColor || 'Default').trim();
 
+            const guestSig = customizationSignature(guestNormalized.customization);
             const match = savedMerged.find(item =>
               Number(item.product.id) === guestId &&
-              (item.selectedColor || 'Default').trim().toLowerCase() === guestColor.toLowerCase()
+              (item.selectedColor || 'Default').trim().toLowerCase() === guestColor.toLowerCase() &&
+              customizationSignature(item.customization) === guestSig
             );
             if (match) {
               match.quantity = Math.min(99, match.quantity + guestNormalized.quantity);
@@ -298,21 +329,22 @@ export class CartService {
     const rawProd = item.product || {};
     const normProd = this.normalizeProduct(rawProd);
     const prodId = Number(normProd.id);
-    const matchingCurated = CURATED_PRODUCTS.find(cp => Number(cp.id) === prodId);
-    const product: Product = matchingCurated
-      ? { ...matchingCurated, ...normProd, id: prodId, price: Number(normProd.price != null ? normProd.price : matchingCurated.price) }
-      : { ...normProd, id: prodId, price: Number(normProd.price || 0) };
+    // Use the server's product data and price only (no hard-coded catalogue values)
+    const product: Product = { ...normProd, id: prodId, price: Number(normProd.price || 0) };
 
     return this.withAbsoluteImages({
       product,
       quantity: Math.max(1, Math.min(99, item.quantity || 1)),
-      selectedColor: item.selectedColor || 'Default'
+      selectedColor: item.selectedColor || 'Default',
+      ...(Array.isArray(item.customization) && item.customization.length ? { customization: item.customization } : {})
     });
   }
 
   private withAbsoluteImages(item: CartItem): CartItem {
-    const absolute = (url?: string): string | undefined => !url || /^https?:\/\//i.test(url)
-      ? url : `${this.config.apiGatewayUrl}${url.startsWith('/') ? url : '/' + url}`;
+    const absolute = (url?: string): string | undefined => {
+      if (!url || /^https?:\/\//i.test(url) || url.startsWith('/images/')) return url;
+      return `${this.config.apiGatewayUrl}${url.startsWith('/') ? url : '/' + url}`;
+    };
     return { ...item, product: { ...item.product, image: absolute(item.product.image), imageUrl: absolute(item.product.imageUrl),
       images: item.product.images?.map(image => ({ ...image, url: absolute(image.url) || image.url })) } };
   }
@@ -341,7 +373,8 @@ export class CartService {
     const lines = this.cartItems().map(item => ({
       productId: Number(item.product.id),
       quantity: Math.max(1, Math.min(99, item.quantity)),
-      selectedColor: item.selectedColor || 'Default'
+      selectedColor: item.selectedColor || 'Default',
+      customization: item.customization || []
     })).filter(item => Number.isInteger(item.productId) && item.productId > 0);
 
     this.http.put<any[]>(this.customerCartUrl, lines, { headers: this.customerAuth.authorizationHeaders() }).subscribe({
@@ -352,7 +385,8 @@ export class CartService {
           const mapped = current.map(localItem => {
             const serverLine = updatedLines.find(sl =>
               sl && sl.product && Number(sl.product.id) === Number(localItem.product.id) &&
-              (sl.selectedColor || 'Default') === (localItem.selectedColor || 'Default')
+              (sl.selectedColor || 'Default') === (localItem.selectedColor || 'Default') &&
+              customizationSignature(sl.customization) === customizationSignature(localItem.customization)
             );
             if (serverLine && serverLine.product) {
               const serverPrice = Number(serverLine.product.price);
@@ -380,29 +414,53 @@ export class CartService {
     });
   }
 
-  addToCart(product: Product, quantity: number = 1, selectedColor?: string): void {
+  /**
+   * Adds a product to the cart. Returns false without adding if the product needs personalisation
+   * details that weren't supplied; the customer is then taken to its customization popup.
+   */
+  addToCart(product: Product, quantity: number = 1, selectedColor?: string,
+            customization?: CustomizationValue[]): boolean {
+    if (this.needsCustomization(product, customization)) {
+      this.openCustomization(product, 'cart');
+      return false;
+    }
     const normalized = this.normalizeProduct(product);
     const color = selectedColor || normalized.availableColors?.[0] || 'Default';
     const items = [...this.cartItems()];
-    const existingIndex = items.findIndex(
-      item => String(item.product.id) === String(normalized.id) && item.selectedColor === color
-    );
+    const existingIndex = items.findIndex(item => this.isSameLine(item, normalized.id, color, customization));
 
     if (existingIndex > -1) {
-      items[existingIndex].quantity += quantity;
+      const existing = items[existingIndex];
+      if (customization?.some(c => c.unit)) {
+        // Per-item details: number the new items after the ones already on this line.
+        const offset = existing.quantity;
+        existing.customization = [
+          ...(existing.customization || []),
+          ...customization.map(c => ({ ...c, unit: (c.unit || 1) + offset }))
+        ];
+      }
+      existing.quantity += quantity;
     } else {
-      items.push({ product: normalized, quantity, selectedColor: color });
+      items.push({ product: normalized, quantity, selectedColor: color, ...(customization?.length ? { customization } : {}) });
     }
 
     this.cartItems.set(items);
     this.saveCartToStorage();
+    return true;
   }
 
-  updateQuantity(productId: string | number, selectedColor: string, delta: number): void {
+  /** Same product, finish and personalisation = same cart line. */
+  private isSameLine(item: CartItem, productId: string | number, selectedColor: string,
+                     customization?: CustomizationValue[] | null): boolean {
+    return String(item.product.id) === String(productId)
+      && item.selectedColor === selectedColor
+      && customizationSignature(item.customization) === customizationSignature(customization);
+  }
+
+  updateQuantity(productId: string | number, selectedColor: string, delta: number,
+                 customization?: CustomizationValue[] | null): void {
     const items = [...this.cartItems()];
-    const index = items.findIndex(
-      item => String(item.product.id) === String(productId) && item.selectedColor === selectedColor
-    );
+    const index = items.findIndex(item => this.isSameLine(item, productId, selectedColor, customization));
 
     if (index > -1) {
       const newQty = items[index].quantity + delta;
@@ -417,16 +475,14 @@ export class CartService {
   }
 
   // Named both removeFromCart and removeItem to prevent template call mismatches
-  removeFromCart(productId: string | number, selectedColor: string): void {
-    const items = this.cartItems().filter(
-      item => !(String(item.product.id) === String(productId) && item.selectedColor === selectedColor)
-    );
+  removeFromCart(productId: string | number, selectedColor: string, customization?: CustomizationValue[] | null): void {
+    const items = this.cartItems().filter(item => !this.isSameLine(item, productId, selectedColor, customization));
     this.cartItems.set(items);
     this.saveCartToStorage();
   }
 
-  removeItem(productId: string | number, selectedColor: string): void {
-    this.removeFromCart(productId, selectedColor);
+  removeItem(productId: string | number, selectedColor: string, customization?: CustomizationValue[] | null): void {
+    this.removeFromCart(productId, selectedColor, customization);
   }
 
   /**

@@ -64,6 +64,17 @@ export class CustomOrderComponent {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files[0]) {
       const file = input.files[0];
+      // Same list the server accepts, so customers learn about a wrong file type before submitting.
+      const allowed = ['.stl', '.obj', '.step', '.stp', '.3mf', '.png', '.jpg', '.jpeg'];
+      const ext = file.name.includes('.') ? file.name.substring(file.name.lastIndexOf('.')).toLowerCase() : '';
+      if (!allowed.includes(ext)) {
+        this.errorMessage = 'Please upload an STL, OBJ, STEP, 3MF, PNG or JPG file.';
+        this.selectedFile = null;
+        this.uploadedFileName = null;
+        this.formData.fileName = '';
+        input.value = '';
+        return;
+      }
       if (file.size > 25 * 1024 * 1024) {
         this.errorMessage = 'The attachment must be 25 MB or smaller.';
         this.selectedFile = null;

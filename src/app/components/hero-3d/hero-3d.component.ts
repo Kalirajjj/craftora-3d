@@ -12,6 +12,7 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import * as THREE from 'three';
+import { StoreSettingsService } from '../../services/store-settings.service';
 
 type RenderPhase = 'wireframe' | 'slicing' | 'solid';
 
@@ -28,6 +29,7 @@ export class Hero3dComponent implements OnInit, OnDestroy {
 
   private ngZone = inject(NgZone);
   private platformId = inject(PLATFORM_ID);
+  readonly storeSettings = inject(StoreSettingsService);
 
   // Three.js Core
   private renderer!: THREE.WebGLRenderer;

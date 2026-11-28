@@ -1,3 +1,19 @@
 .main-content {
   min-height: calc(100vh - 80px - 400px);
+}
+.route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, var(--accent-color, #00a896), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: route-progress-slide 1s ease-in-out infinite;
+}
+@keyframes route-progress-slide {
+  from { background-position: -50% 0; }
+  to { background-position: 150% 0; }
 }

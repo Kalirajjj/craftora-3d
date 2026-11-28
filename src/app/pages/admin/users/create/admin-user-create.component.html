@@ -1,5 +1,5 @@
 <section class="admin-page-content users-management-page">
-  <div class="page-header">
+  <div class="users-page-header">
     <div class="header-titles">
       <span class="eyebrow"><i class="pi pi-shield" aria-hidden="true"></i> ACCESS MANAGEMENT</span>
       <h1>Admin Users & Access</h1>
@@ -34,10 +34,19 @@
     </button>
   </div>
 
-  <!-- Main Management Layout: Create Form + Admins List -->
-  <div class="management-grid">
+  <div class="view-switch-bar" [class.is-list]="view === 'list'">
+    <button *ngIf="view === 'form'" type="button" class="btn-view-all" (click)="view = 'list'">
+      <i class="pi pi-list" aria-hidden="true"></i> View all admins <span class="view-count">{{ adminUsers.length }}</span>
+    </button>
+    <button *ngIf="view === 'list'" type="button" class="btn-back-form" (click)="view = 'form'">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i> Back to form
+    </button>
+  </div>
+
+  <!-- One view at a time: create form, or the admins list -->
+  <div class="management-grid single-view">
     <!-- Create Admin User Card -->
-    <div class="user-form-card">
+    <div class="user-form-card" *ngIf="view === 'form'">
       <div class="card-header">
         <div class="card-icon-wrap">
           <i class="pi pi-user-plus"></i>
@@ -63,6 +72,29 @@
             autocomplete="off"
           />
           <small>3–80 letters, numbers, dots, underscores, or hyphens.</small>
+        </label>
+
+        <label>
+          <span>Email *</span>
+          <input
+            type="email"
+            name="email"
+            [(ngModel)]="userForm.email"
+            required
+            maxlength="160"
+            placeholder="e.g. manager@craftora3d.com"
+            autocomplete="email"
+          />
+          <small>Used for store notifications such as new orders.</small>
+        </label>
+
+        <label class="notify-switch">
+          <input type="checkbox" name="notifyNewOrders" [(ngModel)]="userForm.notifyNewOrders" />
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          <span class="switch-text">
+            <strong>Email me new orders</strong>
+            <small>Sends an email to this address every time a customer places an order.</small>
+          </span>
         </label>
 
         <label>
@@ -122,7 +154,7 @@
     </div>
 
     <!-- Created Admins List Card -->
-    <div class="admins-list-card">
+    <div class="admins-list-card" *ngIf="view === 'list'">
       <div class="card-header list-header">
         <div class="card-icon-wrap user-list-icon">
           <i class="pi pi-users"></i>
@@ -132,7 +164,11 @@
             <h2>Created Admins List</h2>
             <span class="count-pill">{{ filteredAdmins.length }}</span>
           </div>
-          <p class="card-sub">View credentials, inspect passwords with the eye button, and edit accounts.</p>
+          <p class="card-sub">Manage administrator accounts. Passwords are stored securely and can only be reset, never viewed.</p>
+          <p class="notify-summary" *ngIf="adminUsers.length > 0">
+            <i class="pi pi-envelope" aria-hidden="true"></i>
+            New order emails go to {{ notifiedCount }} {{ notifiedCount === 1 ? 'admin' : 'admins' }}.
+          </p>
         </div>
       </div>
 
@@ -144,8 +180,8 @@
             type="text"
             [(ngModel)]="searchQuery"
             (ngModelChange)="onSearchChange()"
-            placeholder="Search username..."
-            aria-label="Search admin username"
+            placeholder="Search username or email..."
+            aria-label="Search admin username or email"
             class="search-input"
           />
           <button
@@ -182,7 +218,7 @@
       <!-- No Search Results Found State -->
       <div class="no-search-results" *ngIf="!isLoadingList && adminUsers.length > 0 && filteredAdmins.length === 0">
         <i class="pi pi-search"></i>
-        <p>No admin username matches "<strong>{{ searchQuery }}</strong>"</p>
+        <p>No admin matches "<strong>{{ searchQuery }}</strong>"</p>
         <button type="button" class="btn-clear-filter" (click)="clearSearch()">Clear search</button>
       </div>
 
@@ -193,7 +229,8 @@
             <tr>
               <th class="col-id">ID</th>
               <th class="col-username">Username</th>
-              <th class="col-password">Password</th>
+              <th class="col-email">Email</th>
+              <th class="col-notify">Order emails</th>
               <th class="col-actions">Actions</th>
             </tr>
           </thead>
@@ -206,24 +243,19 @@
                   <span class="you-badge" *ngIf="admin.username.toLowerCase() === auth.getUsername()?.toLowerCase()">You</span>
                 </div>
               </td>
-              <td class="col-password">
-                <div class="password-cell">
-                  <span class="password-display" *ngIf="isPasswordVisible(admin.id)">
-                    <code class="pwd-val" *ngIf="admin.password">{{ admin.password }}</code>
-                    <span class="pwd-legacy" *ngIf="!admin.password" (click)="startEdit(admin)" title="Click to set a visible password">Not stored yet (Click Edit)</span>
-                  </span>
-                  <span class="password-masked" *ngIf="!isPasswordVisible(admin.id)">••••••••••••</span>
-                  
-                  <button
-                    type="button"
-                    class="btn-toggle-pwd"
-                    (click)="toggleRowPassword(admin.id)"
-                    [attr.aria-label]="isPasswordVisible(admin.id) ? 'Hide password' : 'View password'"
-                    [title]="isPasswordVisible(admin.id) ? 'Hide password' : 'View password'"
-                  >
-                    <i class="pi" [ngClass]="isPasswordVisible(admin.id) ? 'pi-eye-slash' : 'pi-eye'"></i>
+              <td class="col-email">
+                <span class="email-text" *ngIf="admin.email; else noEmail">{{ admin.email }}</span>
+                <ng-template #noEmail>
+                  <button type="button" class="add-email-link" (click)="startEdit(admin)">
+                    <i class="pi pi-plus" aria-hidden="true"></i> Add email
                   </button>
-                </div>
+                </ng-template>
+              </td>
+              <td class="col-notify">
+                <span class="notify-pill" [class.on]="admin.email && admin.notifyNewOrders">
+                  <i class="pi" [ngClass]="admin.email && admin.notifyNewOrders ? 'pi-bell' : 'pi-bell-slash'" aria-hidden="true"></i>
+                  {{ admin.email && admin.notifyNewOrders ? 'On' : 'Off' }}
+                </span>
               </td>
               <td class="col-actions">
                 <div class="actions-group">
@@ -255,49 +287,7 @@
         </table>
       </div>
 
-      <!-- Pagination Footer -->
-      <div class="pagination-footer" *ngIf="!isLoadingList && filteredAdmins.length > 0">
-        <span class="pagination-info">
-          Showing <strong>{{ startIndex }}–{{ endIndex }}</strong> of <strong>{{ filteredAdmins.length }}</strong>
-        </span>
-
-        <div class="pagination-controls" *ngIf="totalPages > 1">
-          <button
-            type="button"
-            class="btn-page-nav"
-            (click)="prevPage()"
-            [disabled]="currentPage === 1"
-            title="Previous page"
-            aria-label="Previous page"
-          >
-            <i class="pi pi-chevron-left" aria-hidden="true"></i>
-          </button>
-
-          <div class="page-pills">
-            <button
-              type="button"
-              *ngFor="let page of pageNumbers"
-              class="btn-page-pill"
-              [class.active]="page === currentPage"
-              (click)="goToPage(page)"
-              [attr.aria-current]="page === currentPage ? 'page' : null"
-            >
-              {{ page }}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            class="btn-page-nav"
-            (click)="nextPage()"
-            [disabled]="currentPage === totalPages"
-            title="Next page"
-            aria-label="Next page"
-          >
-            <i class="pi pi-chevron-right" aria-hidden="true"></i>
-          </button>
-        </div>
-      </div>
+      <app-list-pager *ngIf="!isLoadingList" [total]="filteredAdmins.length" [pageSize]="pageSize" [page]="currentPage - 1" (pageChange)="goToPage($event + 1)" label="admins"></app-list-pager>
     </div>
   </div>
 
@@ -337,6 +327,29 @@
               autocomplete="off"
             />
             <small>3–80 letters, numbers, dots, underscores, or hyphens.</small>
+          </label>
+
+          <label>
+            <span>Email *</span>
+            <input
+              type="email"
+              name="editEmail"
+              [(ngModel)]="editForm.email"
+              required
+              maxlength="160"
+              placeholder="e.g. manager@craftora3d.com"
+              autocomplete="email"
+            />
+            <small>Used for store notifications such as new orders.</small>
+          </label>
+
+          <label class="notify-switch">
+            <input type="checkbox" name="editNotifyNewOrders" [(ngModel)]="editForm.notifyNewOrders" />
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span class="switch-text">
+              <strong>Email me new orders</strong>
+              <small>Sends an email to this address every time a customer places an order.</small>
+            </span>
           </label>
 
           <label>
@@ -425,7 +438,7 @@
         </div>
         <div class="preview-info">
           <strong>{{ adminToDelete.username }}</strong>
-          <span class="preview-sub">Account ID: #{{ adminToDelete.id }}</span>
+          <span class="preview-sub">Account ID: #{{ adminToDelete.id }}<ng-container *ngIf="adminToDelete.email"> · {{ adminToDelete.email }}</ng-container></span>
         </div>
       </div>
 

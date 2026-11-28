@@ -1,3 +1,83 @@
+/* Sign-in / register / reset: form on the left, "print in progress" panel on the right. */
+.auth-shell {
+  display: grid;
+  grid-template-columns: minmax(340px, 1fr) minmax(0, 1.1fr);
+  gap: 1rem;
+  min-height: calc(100vh - 80px);
+  padding: 1rem;
+  background: var(--bg-color);
+}
+.auth-form-col { display: flex; align-items: center; justify-content: center; padding: clamp(1.5rem, 5vw, 4rem) clamp(1.25rem, 4vw, 3rem); }
+.auth-form-inner { width: 100%; max-width: 400px; }
+.auth-art-col { min-height: 520px; }
+
+.auth-brand { display: inline-flex; align-items: center; gap: .55rem; margin-bottom: 2.75rem; color: var(--text-primary); font-weight: 800; font-size: 1rem; text-decoration: none; }
+.auth-brand:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 4px; border-radius: 6px; }
+
+.auth-form-col h1 { margin: 0 0 .5rem; color: var(--text-primary); font-size: clamp(2rem, 3.2vw, 2.6rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.08; }
+.auth-form-col h1 + p { margin: 0 0 2rem; color: var(--text-secondary); font-size: 1rem; line-height: 1.55; max-width: 38ch; }
+
+.auth-form-col form { display: grid; gap: .4rem; }
+.auth-form-col label { margin-top: .7rem; color: var(--text-primary); font-size: .875rem; font-weight: 600; }
+.auth-form-col label .optional { color: var(--text-muted); font-weight: 500; }
+.auth-form-col input {
+  width: 100%; height: 50px; padding: 0 1rem; border: 1.5px solid var(--border-color); border-radius: 12px;
+  background: var(--surface-color); color: var(--text-primary); font: inherit; font-size: .98rem;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.auth-form-col input:hover { border-color: color-mix(in srgb, var(--accent-color) 40%, var(--border-color)); }
+.auth-form-col input:focus { outline: none; border-color: var(--accent-color); background: var(--bg-color); box-shadow: 0 0 0 4px rgba(0, 168, 150, .14); }
+
+.account-submit {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; height: 52px; margin-top: 1.5rem;
+  border: 0; border-radius: 12px; background: var(--accent-color); color: #fff; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+  transition: background-color .15s ease, transform .1s ease;
+}
+.account-submit:not(:disabled):hover { background: var(--accent-hover); }
+.account-submit:not(:disabled):active { transform: translateY(1px); }
+.account-submit:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent-color) 45%, transparent); outline-offset: 2px; }
+.account-submit:disabled { opacity: .55; cursor: not-allowed; }
+
+.account-message, .account-error { margin: 1rem 0 0; padding: .8rem 1rem; border-radius: 12px; font-size: .9rem; line-height: 1.45; }
+.account-message { background: rgba(0, 168, 150, .1); color: var(--accent-hover); }
+.account-error { background: rgba(225, 29, 72, .08); color: #be123c; }
+:host-context(:root[data-theme='dark']) .account-error { color: #fda4af; }
+:host-context(:root[data-theme='dark']) .account-message { color: #5eead4; }
+
+.account-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin-top: 1.5rem; color: var(--text-secondary); font-size: .9rem; }
+.account-links a, .back-login { color: var(--accent-color); font-weight: 700; text-decoration: none; }
+.account-links a:hover, .back-login:hover { text-decoration: underline; }
+.account-footnote { margin: 1.25rem 0 0; color: var(--text-secondary); font-size: .85rem; line-height: 1.5; }
+.back-login { display: inline-block; margin-top: 1.5rem; font-size: .9rem; }
+
+@media (max-width: 900px) {
+  .auth-shell { grid-template-columns: 1fr; padding: .75rem; gap: 0; }
+  .auth-art-col { order: -1; min-height: 0; }
+  .auth-brand { display: none; }
+  .auth-form-col { align-items: flex-start; padding: 2rem 1rem 3rem; }
+}
+
 .resend-verification{margin-top:.8rem;padding:0;border:0;background:transparent;color:var(--accent-color);font:inherit;font-size:.9rem;font-weight:700;cursor:pointer}.resend-verification:disabled{opacity:.6;cursor:wait}
 
 .password-input-wrap{position:relative}.password-input-wrap input{padding-right:3rem}.password-visibility-toggle{position:absolute;top:50%;right:.55rem;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;transition:background-color .15s ease,color .15s ease}.password-visibility-toggle:hover{background:rgba(0,168,150,.1);color:var(--accent-color)}.password-visibility-toggle:focus-visible{outline:2px solid var(--accent-color);outline-offset:1px}
+
+.policy-agree a { color: var(--accent-color); font-weight: 600; }
+
+/* "Check your inbox" / "Account confirmed" box */
+.account-sent { display: flex; gap: .8rem; align-items: flex-start; margin: .5rem 0 1rem; padding: 1rem 1.1rem; border-radius: 12px;
+  background: rgba(0, 168, 150, .08); border: 1px solid rgba(0, 168, 150, .3); }
+.account-sent i { font-size: 1.4rem; color: var(--accent-color); margin-top: .1rem; }
+.account-sent div { display: grid; gap: .2rem; }
+.account-sent strong { color: var(--text-primary); }
+.account-sent span { color: var(--text-secondary); font-size: .9rem; line-height: 1.5; }
+
+/* Email link page: account being created */
+.pending-account { display: flex; align-items: center; gap: .85rem; margin: .25rem 0 1.25rem; padding: .85rem 1rem;
+  border: 1px solid var(--border-color); border-radius: 14px; background: var(--surface-color); }
+.pending-avatar { flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  background: linear-gradient(135deg, #00c2ad, #00897b); color: #fff; font-weight: 800; letter-spacing: .02em; }
+.pending-text { flex: 1; min-width: 0; display: grid; gap: .15rem; }
+.pending-text strong { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pending-text span { color: var(--text-secondary); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pending-text span i { font-size: .8rem; margin-right: .2rem; }
+.pending-check { color: var(--accent-color); font-size: 1.2rem; }

@@ -1,0 +1,160 @@
+<section class="policy-page">
+  <div class="container policy-wrap">
+    <nav class="policy-tabs" aria-label="Store policies">
+      <a *ngFor="let l of links" [routerLink]="l.path" [class.active]="l.kind === policy">{{ l.label }}</a>
+    </nav>
+
+    <article class="policy-body">
+      <h1>{{ title }}</h1>
+      <p class="policy-updated">Last updated {{ updated }}</p>
+
+      <!-- ================= PRIVACY ================= -->
+      <ng-container *ngIf="policy === 'privacy'">
+        <p>{{ s.businessName() }} ("we", "us") is an online store for 3D-printed products, run by an individual from {{ s.businessCity() }}, {{ s.businessState() }}, India. This page explains what information we collect when you use our website and how we use it.</p>
+
+        <h2>What we collect</h2>
+        <ul>
+          <li><strong>Account details:</strong> your name, email address and, if you add it, phone number.</li>
+          <li><strong>Order details:</strong> delivery address, phone number, the products you buy and any personalisation you enter (for example names or text to print).</li>
+          <li><strong>Files you upload:</strong> 3D models, images and notes sent with a custom print request.</li>
+          <li><strong>Messages:</strong> anything you send us through the contact form, email or WhatsApp.</li>
+          <li><strong>Basic technical data:</strong> your browser keeps your cart, wishlist, theme and sign-in on your device so the site works between visits.</li>
+        </ul>
+
+        <h2>Payments</h2>
+        <p>Online payments are handled by Razorpay. We never see or store your card, UPI or bank details; we only receive a payment reference and its status.</p>
+
+        <h2>How we use your information</h2>
+        <ul>
+          <li>To print, pack and deliver your order, and to confirm personalised details with you before printing.</li>
+          <li>To send order updates and reply to your questions.</li>
+          <li>To prepare quotes for custom prints.</li>
+          <li>To prevent fraud and misuse of offers (for example, one first-order coupon per phone number).</li>
+        </ul>
+        <p>We do not sell or rent your information. We share it only with services needed to run the store: the payment gateway, the courier delivering your parcel, and our hosting and email providers.</p>
+
+        <h2>Your uploaded designs</h2>
+        <p>Files you upload are used only to quote and print your request. We don't share or sell your designs.</p>
+
+        <h2>How long we keep it</h2>
+        <p>We keep order records as long as needed for delivery, returns, accounting and legal reasons. You can ask us to delete your account and personal details that we are not required to keep.</p>
+
+        <h2>Your choices</h2>
+        <p>You can view and update your details from your account, or email us to correct or delete them.</p>
+      </ng-container>
+
+      <!-- ================= TERMS ================= -->
+      <ng-container *ngIf="policy === 'terms'">
+        <p>These terms apply when you use this website or buy from {{ s.businessName() }}, run by an individual from {{ s.businessCity() }}, {{ s.businessState() }}, India. By placing an order you agree to them.</p>
+
+        <h2>Products made to order</h2>
+        <ul>
+          <li>Most products are 3D-printed after you order. Small layer lines, slight colour differences and minor size variations are a normal part of 3D printing and not defects.</li>
+          <li>Photos show the design; the colour on your screen may look a little different from the printed item.</li>
+          <li>For personalised items, you are responsible for the names, text and spellings you enter. We send them to you to confirm before printing starts.</li>
+        </ul>
+
+        <h2>Prices and payment</h2>
+        <ul>
+          <li>All prices are in Indian Rupees (₹). The amount charged is calculated at checkout from our current prices, delivery charges and any valid coupon.</li>
+          <li>You can pay online (through Razorpay) or choose Cash on Delivery for addresses in {{ s.codStatesLabel() || 'selected states' }}.</li>
+          <li>If a price is shown wrongly because of an error, we will contact you before processing the order, and you can cancel for a full refund.</li>
+        </ul>
+
+        <h2>Coupons and offers</h2>
+        <p>Offers have their own conditions (such as a minimum order or first order only), can't be combined unless stated, and may be changed or stopped at any time. We may cancel orders that misuse an offer.</p>
+
+        <h2>Custom print requests</h2>
+        <p>When you upload a design, you confirm that you own it or have permission to print it. We may decline requests that copy someone else's protected work or are unsafe or illegal to make.</p>
+
+        <h2>Cancellations and refunds</h2>
+        <p>See our <a routerLink="/refund-policy">Refund &amp; Cancellation Policy</a>. Delivery details are in our <a routerLink="/shipping-policy">Shipping &amp; Delivery Policy</a>.</p>
+
+        <h2>Our responsibility</h2>
+        <p>Our products are decorative and functional items for normal household use. They are not toys for small children and should be kept away from heat and flames. Our total responsibility for any order is limited to the amount you paid for it.</p>
+
+        <h2>Governing law</h2>
+        <p>These terms are governed by the laws of India. Any dispute will be handled by the courts of {{ s.businessCity() }}, {{ s.businessState() }}.</p>
+      </ng-container>
+
+      <!-- ================= REFUND ================= -->
+      <ng-container *ngIf="policy === 'refund'">
+        <p>Every item is printed for you after you order, so our cancellation and return rules depend on whether printing has started.</p>
+
+        <h2>Cancelling an order</h2>
+        <ul>
+          <li><strong>Before printing starts:</strong> you can cancel for a full refund. Contact us with your order number as soon as possible.</li>
+          <li><strong>After printing starts:</strong> the order can't be cancelled, because the item is already being made for you.</li>
+        </ul>
+
+        <h2>Personalised items</h2>
+        <div class="policy-callout">
+          <i class="pi pi-heart" aria-hidden="true"></i>
+          <p>Personalised items (with your names, text or chosen details) are made only for you, so they <strong>can't be returned or exchanged</strong> unless they arrive damaged or we made a mistake. Before printing, we send you your details to confirm, so please check spellings carefully then.</p>
+        </div>
+
+        <h2>Damaged, defective or wrong items</h2>
+        <ul>
+          <li>Tell us within <strong>{{ s.damageReportDays() }} {{ s.damageReportDays() === 1 ? 'day' : 'days' }} of delivery</strong>, with your order number and clear photos of the item and the package. An unboxing video helps us sort it out faster.</li>
+          <li>Once we confirm the problem, we will reprint and send a replacement at no cost, or give a full refund if a replacement isn't possible.</li>
+          <li>Normal 3D-printing marks, small colour differences and minor size variations are not counted as damage.</li>
+        </ul>
+
+        <h2>How refunds are paid</h2>
+        <ul>
+          <li><strong>Online payments:</strong> refunded to the original payment method, usually within 5–7 business days after we approve the refund (your bank may take a little longer).</li>
+          <li><strong>Cash on Delivery:</strong> refunded by UPI or bank transfer to the details you give us.</li>
+          <li>Delivery charges are refunded when the order is cancelled before printing, or when the item arrives damaged or wrong.</li>
+        </ul>
+
+        <h2>Need help?</h2>
+        <p>Email <a [href]="'mailto:' + s.contactEmail()">{{ s.contactEmail() }}</a> or call / WhatsApp <a [href]="'tel:+' + s.phoneDigits()">{{ s.contactPhone() }}</a>.</p>
+      </ng-container>
+
+      <!-- ================= SHIPPING ================= -->
+      <ng-container *ngIf="policy === 'shipping'">
+        <p>We ship across India from {{ s.businessCity() }}, {{ s.businessState() }}.</p>
+
+        <h2>When your order is sent</h2>
+        <ul>
+          <li>Items are printed to order and usually dispatched within <strong>{{ s.dispatchDays() }} business {{ s.dispatchDays() === 1 ? 'day' : 'days' }}</strong> after your order is confirmed.</li>
+          <li>For personalised items, printing starts after you confirm the details we send you.</li>
+          <li>Large or custom print requests may take longer; we tell you the expected time with your quote.</li>
+        </ul>
+
+        <h2>Delivery time and charges</h2>
+        <div class="policy-table" role="table" aria-label="Delivery options">
+          <div class="pt-row pt-head" role="row"><span role="columnheader">Option</span><span role="columnheader">Time after dispatch</span><span role="columnheader">Charge</span></div>
+          <div class="pt-row" role="row">
+            <span role="cell">Standard delivery</span><span role="cell">3–5 business days</span>
+            <span role="cell"><strong>Free</strong> on orders of ₹{{ s.freeDeliveryMin() }} or more, otherwise ₹{{ s.standardDeliveryFee() }}</span>
+          </div>
+          <div class="pt-row" role="row">
+            <span role="cell">Express delivery</span><span role="cell">1–2 business days</span><span role="cell">₹{{ s.expressDeliveryFee() }}</span>
+          </div>
+        </div>
+        <p class="policy-small">Delivery times are estimates from the courier and can be longer for remote areas, holidays or bad weather.</p>
+
+        <h2>Cash on Delivery</h2>
+        <p *ngIf="s.codEnabled()">Cash / UPI on Delivery is available only for delivery addresses in <strong>{{ s.codStatesLabel() }}</strong>. For other states, please pay online at checkout.</p>
+        <p *ngIf="!s.codEnabled()">Cash on Delivery is not available right now. Please pay online at checkout.</p>
+
+        <h2>Tracking</h2>
+        <p>Once your parcel is dispatched you can follow it from <a routerLink="/track-order">Track Order</a>. We also share courier details when available.</p>
+
+        <h2>Address and delivery problems</h2>
+        <ul>
+          <li>Please enter a complete address and a reachable phone number. If a parcel comes back because of a wrong address or because no one was available, re-delivery may be charged.</li>
+          <li>If your parcel looks damaged when it arrives, take photos before opening and tell us within {{ s.damageReportDays() }} {{ s.damageReportDays() === 1 ? 'day' : 'days' }}. See our <a routerLink="/refund-policy">Refund &amp; Cancellation Policy</a>.</li>
+        </ul>
+      </ng-container>
+
+      <h2>Contact us</h2>
+      <p class="policy-contact">
+        {{ s.businessName() }}, {{ s.businessCity() }}, {{ s.businessState() }}, India<br />
+        Email: <a [href]="'mailto:' + s.contactEmail()">{{ s.contactEmail() }}</a><br />
+        Phone / WhatsApp: <a [href]="'tel:+' + s.phoneDigits()">{{ s.contactPhone() }}</a>
+      </p>
+    </article>
+  </div>
+</section>

@@ -73,7 +73,7 @@ export class WishlistComponent implements OnInit {
       event.stopPropagation();
       event.preventDefault();
     }
-    this.cartService.addToCart(product, 1);
+    if (!this.cartService.addToCart(product, 1)) return;
     this.showToast(`Added "${product.name}" to cart!`);
   }
 
@@ -84,20 +84,25 @@ export class WishlistComponent implements OnInit {
     }
     const color = product.availableColors?.[0] || 'Studio Edition';
     if (!this.customerAuth.isSignedIn()) {
-      this.cartService.setDirectCheckoutItem(product, 1, color);
+      if (!this.cartService.setDirectCheckoutItem(product, 1, color)) return;
       this.router.navigate(['/account/login'], { queryParams: { returnUrl: '/checkout?buyNow=true' } });
       return;
     }
-    this.cartService.setDirectCheckoutItem(product, 1, color);
+    if (!this.cartService.setDirectCheckoutItem(product, 1, color)) return;
     this.router.navigate(['/checkout'], { queryParams: { buyNow: 'true' } });
   }
 
   moveAllToCart(): void {
     if (this.products.length === 0) return;
-    for (const p of this.products) {
+    // Personalised products need the customer's details first, so they stay in the wishlist.
+    const ready = this.products.filter(p => !this.cartService.needsCustomization(p));
+    for (const p of ready) {
       this.cartService.addToCart(p, 1);
     }
-    this.showToast(`All ${this.products.length} items moved to your cart!`);
+    const skipped = this.products.length - ready.length;
+    this.showToast(skipped
+      ? `${ready.length} item(s) moved to your cart. ${skipped} personalised item(s) need your details — open them to add.`
+      : `All ${this.products.length} items moved to your cart!`);
   }
 
   openClearModal(): void {

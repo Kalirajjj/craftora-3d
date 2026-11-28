@@ -1222,3 +1222,17 @@ th.col-actions { text-align: right; }
     justify-content: center;
   }
 }
+
+/* Page header: same look as the Orders page */
+.messages-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; }
+.header-titles .eyebrow {
+  display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;
+  font-size: 0.72rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--accent-color, #00a896);
+}
+.header-titles h1 {
+  margin: 0 0 0.4rem; font-size: 1.85rem; font-weight: 850; letter-spacing: -0.02em;
+  color: var(--text-primary, #111827);
+}
+.header-titles .page-lead { margin: 0; max-width: 650px; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary, #6b7280); }
+@media (max-width: 640px) { .messages-header { flex-direction: column; } }

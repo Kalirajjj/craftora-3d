@@ -13,6 +13,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import * as THREE from 'three';
 import { ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
+import { StoreSettingsService } from '../../services/store-settings.service';
 import { WishlistService } from '../../services/wishlist.service';
 import { Product } from '../../models/product.model';
 import { Category } from '../../models/category.model';
@@ -28,6 +29,7 @@ import { ProductCardComponent } from '../../components/product-card/product-card
 export class ShopComponent implements OnInit, OnDestroy {
   private productService = inject(ProductService);
   private cartService = inject(CartService);
+  readonly storeSettings = inject(StoreSettingsService);
   readonly wishlistService = inject(WishlistService);
   private route = inject(ActivatedRoute);
   private ngZone = inject(NgZone);
@@ -76,6 +78,8 @@ export class ShopComponent implements OnInit, OnDestroy {
   sortBy = 'popular';
 
   isLoading = true;
+  /** Set when the catalogue couldn't be fetched (server down, no network). */
+  loadError = false;
   isMobileFilterOpen = false;
   showDesktopFilters = false;
 
@@ -108,14 +112,14 @@ export class ShopComponent implements OnInit, OnDestroy {
   toastMessage = '';
   private toastTimer?: ReturnType<typeof setTimeout>;
 
-  ngOnInit(): void {
-    // 1. Fetch categories
-    this.productService.getCategories().subscribe({
-      next: (cats) => (this.categories = cats),
-      error: (err) => console.error('Failed to load categories:', err)
-    });
+  /** Phones: the hero and featured section push the grid far down, so offer a shortcut to it. */
+  scrollToProducts(): void {
+    document.getElementById('all-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
-    // 2. Fetch live or curated products
+  loadProducts(): void {
+    this.isLoading = true;
+    this.loadError = false;
     this.productService.getProducts().subscribe({
       next: (prods) => {
         this.allProducts = prods;
@@ -126,8 +130,20 @@ export class ShopComponent implements OnInit, OnDestroy {
       error: (err) => {
         console.error('Failed to load products:', err);
         this.isLoading = false;
+        this.loadError = true;
       }
     });
+  }
+
+  ngOnInit(): void {
+    // 1. Fetch categories
+    this.productService.getCategories().subscribe({
+      next: (cats) => (this.categories = cats),
+      error: (err) => console.error('Failed to load categories:', err)
+    });
+
+    // 2. Fetch the catalogue
+    this.loadProducts();
 
     // 3. Listen to URL params (?category=...)
     this.route.queryParams.subscribe((params) => {
@@ -262,7 +278,7 @@ export class ShopComponent implements OnInit, OnDestroy {
 
   // Hero Spotlight Add To Cart
   addHeroToCart(product: Product): void {
-    this.cartService.addToCart(product, 1);
+    if (!this.cartService.addToCart(product, 1)) return;
     this.isHeroAdded = true;
     this.showToast(`Added "${product.name}" to your cart`);
     setTimeout(() => (this.isHeroAdded = false), 1500);
@@ -292,7 +308,10 @@ export class ShopComponent implements OnInit, OnDestroy {
 
   addModalToCart(): void {
     if (!this.selectedQuickProduct) return;
-    this.cartService.addToCart(this.selectedQuickProduct, this.quickViewQty);
+    if (!this.cartService.addToCart(this.selectedQuickProduct, this.quickViewQty)) {
+      this.closeQuickView();
+      return;
+    }
     this.isModalAdded = true;
     this.showToast(`Added ${this.quickViewQty} × "${this.selectedQuickProduct.name}" to cart`);
     setTimeout(() => (this.isModalAdded = false), 1500);

@@ -1,6 +1,6 @@
 import { Component, ElementRef, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { CartService } from '../../services/cart.service';
 import { WishlistService } from '../../services/wishlist.service';
 import { ThemeService } from '../../services/theme.service';
@@ -21,6 +21,7 @@ export class NavbarComponent {
   readonly themeService = inject(ThemeService);
   readonly customerAuth = inject(CustomerAuthService);
   readonly adminAuth = inject(AdminAuthService);
+  private router = inject(Router);
 
   isScrolled = false;
   isMobileMenuOpen = false;
@@ -85,8 +86,10 @@ export class NavbarComponent {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
+  /** Sign out, then go to the home page. */
   signOut(): void {
     this.customerAuth.logout();
     this.closeAll();
+    this.router.navigate(['/']);
   }
 }

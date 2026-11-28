@@ -11,7 +11,7 @@
         <!-- Item list -->
         <div class="items-list">
           <div class="items-list-heading"><div><span class="cart-section-eyebrow">YOUR SELECTION</span><h2>Items in your cart</h2></div><span class="item-count">{{ cartService.totalItemsCount() }} {{ cartService.totalItemsCount() === 1 ? 'item' : 'items' }}</span></div>
-          @for (item of cartService.cartItems(); track (item.product.id + '-' + item.selectedColor)) {
+          @for (item of cartService.cartItems(); track trackLine(item)) {
             <div class="cart-item">
               <img 
                 [src]="item.product.image || item.product.imageUrl || 'assets/placeholder.png'" 
@@ -21,15 +21,22 @@
               <div class="item-details">
                 <h3>{{ item.product.name }}</h3>
                 <span class="finish-tag">Finish: {{ item.selectedColor }}</span>
+                @if (item.customization?.length) {
+                  <ul class="custom-values">
+                    @for (c of item.customization || []; track c.label) {
+                      <li><span>{{ labelFor(c) }}:</span> {{ c.value }}</li>
+                    }
+                  </ul>
+                }
                 <div class="price-mobile">Unit price · ₹{{ item.product.price }}</div>
               </div>
 
               <div class="qty-control">
-                <button (click)="decrease(item.product.id, item.selectedColor)" aria-label="Decrease quantity">
+                <button (click)="decrease(item)" [disabled]="!!item.customization?.length" aria-label="Decrease quantity">
                   <i class="pi pi-minus"></i>
                 </button>
                 <span>{{ item.quantity }}</span>
-                <button (click)="increase(item.product.id, item.selectedColor)" aria-label="Increase quantity">
+                <button (click)="increase(item)" [disabled]="!!item.customization?.length" [title]="item.customization?.length ? 'Personalised item: remove it and add again to change the quantity' : 'Increase quantity'" aria-label="Increase quantity">
                   <i class="pi pi-plus"></i>
                 </button>
               </div>
@@ -38,7 +45,7 @@
                 ₹{{ item.product.price * item.quantity }}
               </div>
 
-              <button class="remove-btn" (click)="remove(item.product.id, item.selectedColor)" aria-label="Remove item">
+              <button class="remove-btn" (click)="remove(item)" aria-label="Remove item">
                 <i class="pi pi-trash"></i>
               </button>
             </div>
@@ -125,7 +132,7 @@
                 1st Order Free Delivery applied!
               </span>
               <span *ngIf="cartService.appliedOffer()?.type !== 'FREE_DELIVERY'">
-                Free shipping applied on orders above ₹999!
+                Free delivery on orders of ₹{{ cartService.freeDeliveryMin() }} or more!
               </span>
             </div>
           }
@@ -135,9 +142,16 @@
             <strong>₹{{ cartService.grandTotal() }}</strong>
           </div>
 
-          <a routerLink="/checkout" class="btn btn-primary btn-block">
+          <a *ngIf="storeSettings.storeOnline()" routerLink="/checkout" class="btn btn-primary btn-block">
             Proceed to checkout <i class="pi pi-arrow-right" aria-hidden="true"></i>
           </a>
+          <ng-container *ngIf="!storeSettings.storeOnline()">
+            <p class="store-offline-note" role="status">
+              <i class="pi pi-moon" aria-hidden="true"></i>
+              <span>{{ storeSettings.offlineMessage() }}</span>
+            </p>
+            <button type="button" class="btn btn-primary btn-block" disabled>Checkout paused for today</button>
+          </ng-container>
           <a routerLink="/shop" class="continue-link">
             <i class="pi pi-arrow-left"></i> Continue Shopping
           </a>

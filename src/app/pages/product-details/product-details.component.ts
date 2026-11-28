@@ -11,11 +11,13 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
+import { Title } from '@angular/platform-browser';
 import * as THREE from 'three';
 import { ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
+import { StoreSettingsService } from '../../services/store-settings.service';
 import { WishlistService } from '../../services/wishlist.service';
-import { Product } from '../../models/product.model';
+import { CustomizationField, CustomizationValue, Product, hasCustomization, isFieldVisible } from '../../models/product.model';
 import { ProductCardComponent } from '../../components/product-card/product-card.component';
 import { CustomerAuthService } from '../../services/customer-auth.service';
 import { ProductReviewsComponent } from '../../components/product-reviews/product-reviews.component';
@@ -48,11 +50,26 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
   @ViewChild('threeCanvasContainer') threeCanvasContainer?: ElementRef<HTMLDivElement>;
 
   private route = inject(ActivatedRoute);
+  private titleService = inject(Title);
   private router = inject(Router);
   private productService = inject(ProductService);
   private cartService = inject(CartService);
+  readonly storeSettings = inject(StoreSettingsService);
   readonly wishlistService = inject(WishlistService);
   private customerAuth = inject(CustomerAuthService);
+  /** Signed-in customer's default delivery address, for the Cash on Delivery line. */
+  codAddress: { city: string; state: string } | null = null;
+
+  private loadCodAddress(): void {
+    if (!this.customerAuth.isSignedIn()) return;
+    this.customerAuth.getAddresses().subscribe({
+      next: list => {
+        const a = (list || []).find(x => x.defaultAddress) || (list || [])[0];
+        this.codAddress = a ? { city: a.city, state: a.state } : null;
+      },
+      error: () => { this.codAddress = null; }
+    });
+  }
   private reviewService = inject(ReviewService);
   private ngZone = inject(NgZone);
 
@@ -67,6 +84,25 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
   copiedLink = false;
   showSignInPrompt = false;
   toastMessage = '';
+
+  // Personalisation popup (fields set by the admin, e.g. "Key Chain Name")
+  showCustomizePopup = false;
+  customizeAction: 'cart' | 'buy' = 'cart';
+  /** One set of inputs per item being bought (index 0 = item 1). */
+  customValues: Record<string, string>[] = [];
+  customErrors: Record<string, string>[] = [];
+  /** Values confirmed in the popup, used for the purchase that follows. */
+  private confirmedCustomization: CustomizationValue[] | null = null;
+  /** Set when the page was opened from a quick "Add" button that needs details first. */
+  private pendingCustomizeRequest: 'cart' | 'buy' | null = null;
+
+  get productHasCustomization(): boolean {
+    return hasCustomization(this.product);
+  }
+
+  get customizationFields(): CustomizationField[] {
+    return this.product?.customizationFields || [];
+  }
   get isWishlisted(): boolean {
     return this.product ? this.wishlistService.has(this.product.id) : false;
   }
@@ -92,8 +128,8 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
 
   readonly materialOptions: MaterialOption[] = [
     { id: 'matte', label: 'Matte Organic PLA+', badge: 'Included', description: 'Silky tactile matte finish, zero plastic shine', priceDelta: 0 },
-    { id: 'silk', label: 'Satin Silk Polymer', badge: '+₹40', description: 'Lustrous dual-tone light refraction', priceDelta: 40 },
-    { id: 'carbon', label: 'Carbon-Fiber Reinforced', badge: '+₹80', description: 'Textured micro-grain, maximum structural rigidity', priceDelta: 80 }
+    { id: 'silk', label: 'Satin Silk Polymer', badge: 'Included', description: 'Lustrous dual-tone light refraction', priceDelta: 40 },
+    { id: 'carbon', label: 'Carbon-Fiber Reinforced', badge: 'Included', description: 'Textured micro-grain, maximum structural rigidity', priceDelta: 80 }
   ];
   selectedMaterial: MaterialOption = this.materialOptions[0];
 
@@ -138,14 +174,10 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     return idx >= 0 ? idx : 0;
   }
 
-  // Dynamic Calculated Price
+  // Price shown = price charged. Checkout always charges the product's base price (the server
+  // prices orders), so size/material/engraving choices must not change the price displayed here.
   get calculatedUnitPrice(): number {
-    if (!this.product) return 0;
-    const base = this.product.price;
-    const sizeDelta = this.selectedSize?.priceDelta || 0;
-    const matDelta = this.selectedMaterial?.priceDelta || 0;
-    const engraveDelta = (this.hasCustomEngraving && this.engravingText.trim().length > 0) ? this.engravingPrice : 0;
-    return Math.max(1, base + sizeDelta + matDelta + engraveDelta);
+    return this.product ? this.product.price : 0;
   }
 
   get calculatedOriginalPrice(): number | undefined {
@@ -185,9 +217,15 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     if (this.showSignInPrompt) {
       this.onCancelSignIn();
     }
+    if (this.showCustomizePopup) {
+      this.closeCustomizePopup();
+    }
   }
 
   ngOnInit(): void {
+    this.loadCodAddress();
+    const requested = this.route.snapshot.queryParamMap.get('customize');
+    this.pendingCustomizeRequest = requested === 'buy' || requested === 'cart' ? requested : null;
     this.route.paramMap.subscribe(params => {
       const id = params.get('id');
       if (id) {
@@ -200,12 +238,35 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     this.teardownThree();
   }
 
+  /** 'loading' while fetching; 'notFound' / 'error' replace the blank page when it fails. */
+  loadState: 'loading' | 'ready' | 'notFound' | 'error' = 'loading';
+  private lastRequestedId = '';
+
+  retryLoad(): void {
+    if (this.lastRequestedId) this.loadProduct(this.lastRequestedId);
+  }
+
   loadProduct(id: string): void {
-    this.productService.getProductById(id).subscribe(p => {
+    this.lastRequestedId = id;
+    this.loadState = 'loading';
+    this.product = undefined;
+    this.productService.getProductById(id).subscribe({
+      error: (err: Error) => {
+        this.loadState = err?.message === 'Product not found' ? 'notFound' : 'error';
+      },
+      next: p => {
       this.product = p;
+      this.loadState = p ? 'ready' : 'notFound';
+      if (p) this.titleService.setTitle(`${p.name} | Craftora 3D`);
       if (p) {
         this.selectedImageUrl = p.images?.[0]?.url || p.image || p.imageUrl || '';
         this.selectedColor = p.availableColors?.[0] || 'Studio Edition';
+        this.customValues = [];
+        this.confirmedCustomization = null;
+        if (this.pendingCustomizeRequest && hasCustomization(p)) {
+          this.openCustomizePopup(this.pendingCustomizeRequest);
+        }
+        this.pendingCustomizeRequest = null;
 
         this.productService.getRelatedProducts(p.category || '', p.id)
           .subscribe(r => this.relatedProducts = r);
@@ -214,6 +275,7 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
         this.reviewService.getReviews(String(p.id)).subscribe(res => {
           this.reviewSummary = res.summary;
         });
+      }
       }
     });
   }
@@ -414,8 +476,88 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     return parts.join(' · ');
   }
 
-  addToCart(): void {
+  // =========================================================================
+  // Personalisation popup
+  // =========================================================================
+  openCustomizePopup(action: 'cart' | 'buy'): void {
+    this.customizeAction = action;
+    const units = Math.max(1, this.quantity || 1);
+    // Keep anything already typed; add or drop item groups to match the chosen quantity.
+    this.customValues = Array.from({ length: units }, (_, i) => {
+      const set = { ...(this.customValues[i] || {}) };
+      for (const field of this.customizationFields) {
+        if (set[field.label] === undefined) {
+          set[field.label] = field.type === 'SELECT' && field.required && field.options?.length === 1
+            ? field.options[0] : '';
+        }
+      }
+      return set;
+    });
+    this.customErrors = this.customValues.map(() => ({}));
+    this.showCustomizePopup = true;
+  }
+
+  /** Copies item 1's details into every other item. */
+  copyFirstToAll(): void {
+    const first = this.customValues[0] || {};
+    this.customValues = this.customValues.map((_, i) => (i === 0 ? first : { ...first }));
+  }
+
+  closeCustomizePopup(): void {
+    this.showCustomizePopup = false;
+  }
+
+  isFieldShown(field: CustomizationField, values: Record<string, string>): boolean {
+    return isFieldVisible(field, values);
+  }
+
+  charCount(unit: number, label: string): number {
+    return (this.customValues[unit]?.[label] || '').length;
+  }
+
+  /** Checks the popup inputs; on success continues with Add to Cart or Buy Now. */
+  confirmCustomization(): void {
+    const multiple = this.customValues.length > 1;
+    let hasErrors = false;
+    const values: CustomizationValue[] = [];
+    this.customErrors = this.customValues.map((set, index) => {
+      const errors: Record<string, string> = {};
+      for (const field of this.customizationFields) {
+        if (!isFieldVisible(field, set)) continue; // e.g. "Colour 2" when "Single colour" is chosen
+        const value = (set[field.label] || '').trim();
+        if (!value) {
+          if (field.required) errors[field.label] = field.type === 'SELECT' ? 'Please choose an option.' : 'This field is required.';
+          continue;
+        }
+        if (field.type !== 'SELECT' && field.maxLength && value.length > field.maxLength) {
+          errors[field.label] = `Use at most ${field.maxLength} characters.`;
+          continue;
+        }
+        if (field.type === 'SELECT' && !(field.options || []).includes(value)) {
+          errors[field.label] = 'Please choose one of the options.';
+          continue;
+        }
+        values.push(multiple ? { label: field.label, value, unit: index + 1 } : { label: field.label, value });
+      }
+      if (Object.keys(errors).length) hasErrors = true;
+      return errors;
+    });
+    if (hasErrors) return;
+    this.confirmedCustomization = values;
+    this.showCustomizePopup = false;
+    if (this.customizeAction === 'buy') {
+      this.buyNow(values);
+    } else {
+      this.addToCart(values);
+    }
+  }
+
+  addToCart(customization?: CustomizationValue[]): void {
     if (!this.product) return;
+    if (this.productHasCustomization && !customization) {
+      this.openCustomizePopup('cart');
+      return;
+    }
 
     // Create customized product with dynamic price
     const customizedProduct: Product = {
@@ -424,15 +566,36 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     };
 
     const variantLabel = this.getCustomizedVariantDescriptor();
-    this.cartService.addToCart(customizedProduct, this.quantity, variantLabel);
+    this.cartService.addToCart(customizedProduct, this.quantity, variantLabel, customization);
 
     this.addedAlert = true;
     this.showToast(`Added ${this.quantity} item(s) to cart with ${variantLabel}`);
     setTimeout(() => this.addedAlert = false, 2800);
   }
 
-  buyNow(): void {
+  /** Popup shown when Buy Now is pressed while the store is offline (orders paused). */
+  showOfflinePopup = false;
+
+  closeOfflinePopup(): void {
+    this.showOfflinePopup = false;
+  }
+
+  /** From the offline popup: keep the item for later. */
+  addToCartFromOffline(): void {
+    this.showOfflinePopup = false;
+    this.addToCart();
+  }
+
+  buyNow(customization?: CustomizationValue[]): void {
     if (!this.product) return;
+    if (!this.storeSettings.storeOnline()) {
+      this.showOfflinePopup = true;
+      return;
+    }
+    if (this.productHasCustomization && !customization) {
+      this.openCustomizePopup('buy');
+      return;
+    }
 
     if (!this.customerAuth.isSignedIn()) {
       this.showSignInPrompt = true;
@@ -445,7 +608,7 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     };
 
     const variantLabel = this.getCustomizedVariantDescriptor();
-    this.cartService.setDirectCheckoutItem(customizedProduct, this.quantity, variantLabel);
+    if (!this.cartService.setDirectCheckoutItem(customizedProduct, this.quantity, variantLabel, customization)) return;
     this.router.navigate(['/checkout'], { queryParams: { buyNow: 'true' } });
   }
 
@@ -456,7 +619,11 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
         price: this.calculatedUnitPrice
       };
       const variantLabel = this.getCustomizedVariantDescriptor();
-      this.cartService.setDirectCheckoutItem(customizedProduct, this.quantity, variantLabel);
+      if (!this.cartService.setDirectCheckoutItem(customizedProduct, this.quantity, variantLabel,
+        this.confirmedCustomization || undefined)) {
+        this.showSignInPrompt = false;
+        return;
+      }
     }
     this.showSignInPrompt = false;
     this.router.navigate(['/account/login'], { queryParams: { returnUrl: '/checkout?buyNow=true' } });

@@ -234,15 +234,15 @@
                 </div>
                 <div class="field-block half">
                   <label class="field-label">State</label>
-                  <input
+                  <select
                     name="addressState"
-                    type="text"
                     class="form-control"
                     [(ngModel)]="address.state"
                     required
-                    maxlength="80"
-                    placeholder="State name"
-                  />
+                  >
+                    <option value="" disabled>Choose state</option>
+                    <option *ngFor="let s of indianStates" [value]="s">{{ s }}</option>
+                  </select>
                 </div>
               </div>
 
@@ -320,8 +320,89 @@
             </div>
           </div>
         </section>
+
+        <!-- Delete account -->
+        <section class="section-card danger-card">
+          <div class="danger-row">
+            <div class="danger-text">
+              <h3 class="card-title">Delete account</h3>
+              <p>Permanently remove your account, saved addresses, cart and order history.</p>
+            </div>
+            <button type="button" class="btn-delete-account" (click)="openDeleteAccount()">
+              <i class="pi pi-trash" aria-hidden="true"></i> Delete account
+            </button>
+          </div>
+        </section>
       </main>
 
     </div>
   </div>
 </main>
+
+<!-- Delete account popup -->
+<div class="del-backdrop" *ngIf="deleteStep !== 'closed'" (click)="closeDeleteAccount()" (keydown.escape)="closeDeleteAccount()">
+  <div class="del-modal" role="dialog" aria-modal="true" aria-labelledby="del-title" (click)="$event.stopPropagation()"
+       [class.is-blocked]="deleteStep === 'blocked' || deleteStep === 'error'">
+    <button type="button" class="del-close" (click)="closeDeleteAccount()" [disabled]="deleteStep === 'deleting'" aria-label="Close"><i class="pi pi-times"></i></button>
+
+    <!-- Checking -->
+    <ng-container *ngIf="deleteStep === 'checking'">
+      <div class="del-icon is-neutral"><i class="pi pi-spin pi-spinner"></i></div>
+      <h3 id="del-title">Checking your orders…</h3>
+      <p class="del-lead">One moment while we make sure nothing is still in progress.</p>
+    </ng-container>
+
+    <!-- Blocked: something still in progress -->
+    <ng-container *ngIf="deleteStep === 'blocked'">
+      <div class="del-icon is-wait"><i class="pi pi-clock"></i></div>
+      <h3 id="del-title">You can’t delete your account right now</h3>
+      <p class="del-lead">These are still in progress. Once they’re completed, you can delete your account.</p>
+      <ul class="del-list" *ngIf="deleteCheck">
+        <li *ngFor="let o of deleteCheck.openOrders">
+          <i class="pi pi-box"></i><span>Order <strong>#{{ o.id }}</strong></span><em>{{ statusLabel(o.status) }}</em>
+        </li>
+        <li *ngFor="let q of deleteCheck.openQuotes">
+          <i class="pi pi-palette"></i><span>Custom print <strong>{{ q.referenceCode }}</strong></span><em>{{ statusLabel(q.status) }}</em>
+        </li>
+      </ul>
+      <div class="del-actions single">
+        <button type="button" class="del-btn-secondary" (click)="closeDeleteAccount()">OK, got it</button>
+      </div>
+    </ng-container>
+
+    <!-- Confirm -->
+    <ng-container *ngIf="deleteStep === 'confirm' || deleteStep === 'deleting'">
+      <div class="del-icon is-danger"><i class="pi pi-exclamation-triangle"></i></div>
+      <h3 id="del-title">Delete your account?</h3>
+      <p class="del-lead">This can’t be undone. When you delete your account:</p>
+      <ul class="del-points">
+        <li><i class="pi pi-times-circle"></i> Your profile and saved addresses are removed</li>
+        <li><i class="pi pi-times-circle"></i> Your cart is cleared</li>
+        <li><i class="pi pi-times-circle"></i> Your order history will no longer be available to you</li>
+        <li><i class="pi pi-sign-out"></i> You’ll be signed out on all devices</li>
+      </ul>
+      <label class="del-understand">
+        <input type="checkbox" [(ngModel)]="deleteUnderstood" name="deleteUnderstood" [disabled]="deleteStep === 'deleting'" />
+        <span>I understand, delete my account permanently</span>
+      </label>
+      <div class="del-actions">
+        <button type="button" class="del-btn-secondary" (click)="closeDeleteAccount()" [disabled]="deleteStep === 'deleting'">Keep my account</button>
+        <button type="button" class="del-btn-danger" (click)="confirmDeleteAccount()" [disabled]="!deleteUnderstood || deleteStep === 'deleting'">
+          <i class="pi" [ngClass]="deleteStep === 'deleting' ? 'pi-spin pi-spinner' : 'pi-trash'"></i>
+          {{ deleteStep === 'deleting' ? 'Deleting…' : 'Delete account' }}
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- Error -->
+    <ng-container *ngIf="deleteStep === 'error'">
+      <div class="del-icon is-wait"><i class="pi pi-exclamation-circle"></i></div>
+      <h3 id="del-title">Something went wrong</h3>
+      <p class="del-lead">{{ deleteError }}</p>
+      <div class="del-actions single">
+        <button type="button" class="del-btn-secondary" (click)="closeDeleteAccount()">Close</button>
+      </div>
+    </ng-container>
+  </div>
+</div>
+

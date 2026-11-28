@@ -20,7 +20,7 @@
         <div class="hero-highlights">
           <div class="hero-pill">
             <i class="pi pi-bolt"></i>
-            <span>2-Hour Quote Feasibility</span>
+            <span>Quotes within 24 Hours</span>
           </div>
           <div class="hero-pill">
             <i class="pi pi-shield"></i>
@@ -66,27 +66,27 @@
           <!-- Contact Cards Grid -->
           <div class="contact-cards-stack">
             <!-- Email Card -->
-            <a href="mailto:hello@craftora3d.com" class="contact-card">
+            <a [href]="'mailto:' + settings.contactEmail()" class="contact-card">
               <div class="card-icon-box">
                 <i class="pi pi-envelope"></i>
               </div>
               <div class="card-text-box">
                 <span class="card-label">Email Us</span>
-                <strong class="card-value">hello&#64;craftora3d.com</strong>
+                <strong class="card-value">{{ settings.contactEmail() }}</strong>
                 <span class="card-meta">Inquiries & CAD file submissions</span>
               </div>
               <i class="pi pi-arrow-up-right card-arrow"></i>
             </a>
 
             <!-- WhatsApp Card -->
-            <a href="https://wa.me/919361416827" target="_blank" rel="noopener" class="contact-card whatsapp-card">
+            <a [href]="'https://wa.me/' + settings.phoneDigits()" target="_blank" rel="noopener" class="contact-card whatsapp-card">
               <div class="card-icon-box icon-whatsapp">
                 <i class="pi pi-whatsapp"></i>
               </div>
               <div class="card-text-box">
                 <span class="card-label">WhatsApp</span>
                 <strong class="card-value">Chat with us</strong>
-                <span class="card-meta">+91 9361416827 · Instant team replies</span>
+                <span class="card-meta">{{ settings.contactPhone() }} · Instant team replies</span>
               </div>
               <i class="pi pi-arrow-up-right card-arrow"></i>
             </a>
@@ -112,7 +112,7 @@
               <div class="card-text-box">
                 <span class="card-label">Location</span>
                 <strong class="card-value">India</strong>
-                <span class="card-meta">Chennai, Tamil Nadu · Shipping nationwide</span>
+                <span class="card-meta">{{ settings.businessCity() }}, {{ settings.businessState() }} · Shipping nationwide</span>
               </div>
             </div>
           </div>
@@ -231,7 +231,7 @@
               </p>
 
               <div class="success-actions">
-                <a href="https://wa.me/919361416827" target="_blank" rel="noopener" class="btn-success-whatsapp">
+                <a [href]="'https://wa.me/' + settings.phoneDigits()" target="_blank" rel="noopener" class="btn-success-whatsapp">
                   <i class="pi pi-whatsapp"></i>
                   <span>Need an Instant Response? Chat on WhatsApp</span>
                 </a>

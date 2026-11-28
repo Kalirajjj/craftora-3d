@@ -20,14 +20,17 @@
 
     <!-- Right Actions Group -->
     <div class="right-actions">
+      <!-- Action dock: theme, wishlist and cart in one pill -->
+      <div class="action-dock">
       <!-- Dark / Light Mode Switcher -->
       <button type="button" 
-              class="icon-action-btn" 
+              class="icon-action-btn theme-action" 
               (click)="themeService.toggle()" 
               [attr.aria-label]="themeService.isDarkMode() ? 'Switch to light theme' : 'Switch to dark theme'"
               [title]="themeService.isDarkMode() ? 'Switch to light theme' : 'Switch to dark theme'">
-        <i class="pi" [ngClass]="themeService.isDarkMode() ? 'pi-sun' : 'pi-moon'" aria-hidden="true"></i>
+        <i class="pi theme-icon" [ngClass]="themeService.isDarkMode() ? 'pi-sun' : 'pi-moon'" aria-hidden="true"></i>
       </button>
+      <span class="dock-divider" aria-hidden="true"></span>
 
       <!-- Wishlist Action with Counter Badge -->
       <a routerLink="/wishlist" 
@@ -52,12 +55,13 @@
           {{ cartService.totalItemsCount() }}
         </span>
       </a>
+      </div>
 
       <!-- Signed Out Guest State -->
       <ng-container *ngIf="!customerAuth.isSignedIn()">
         <a routerLink="/account/login" class="user-account-pill guest-signin-pill" (click)="closeAll()" title="Sign In">
-          <span class="user-avatar-circle"><i class="pi pi-user" style="font-size: 0.75rem;"></i></span>
-          <span class="user-first-name">Sign In</span>
+          <span class="user-avatar-circle"><i class="pi pi-user" aria-hidden="true"></i></span>
+          <span class="user-first-name">Sign in</span>
         </a>
       </ng-container>
 
@@ -106,10 +110,6 @@
               <div class="item-text-wrap"><span class="item-title">Custom 3D Quotes</span></div>
             </a>
 
-            <a [routerLink]="adminAuth.isLoggedIn() ? '/admin/dashboard' : '/admin/login'" class="dropdown-menu-item" role="menuitem" (click)="closeAll()">
-              <div class="item-icon-wrap"><i class="pi pi-shield" aria-hidden="true"></i></div>
-              <div class="item-text-wrap"><span class="item-title">{{ adminAuth.isLoggedIn() ? 'Admin Portal' : 'Admin Login' }}</span></div>
-            </a>
 
             <div class="dropdown-divider"></div>
 

@@ -3,6 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrderService } from '../../services/order.service';
+import { StoreSettingsService } from '../../services/store-settings.service';
 import { CustomerAuthService } from '../../services/customer-auth.service';
 import { Order } from '../../models/order.model';
 
@@ -22,6 +23,7 @@ export interface TrackingStep {
 })
 export class TrackOrderComponent implements OnInit {
   private orderService = inject(OrderService);
+  private storeSettings = inject(StoreSettingsService);
   private route = inject(ActivatedRoute);
   private platformId = inject(PLATFORM_ID);
   readonly customerAuth = inject(CustomerAuthService);
@@ -105,12 +107,22 @@ export class TrackOrderComponent implements OnInit {
     });
   }
 
+  /** Orders couldn't be fetched: show the error instead of the "no orders yet" message. */
+  loadFailed = false;
+
   loadCustomerOrders(targetOrderId?: string): void {
     this.isLoading = true;
     this.errorMessage = '';
     const cust = this.customerAuth.customer();
 
-    this.orderService.getCustomerOrders(cust).subscribe(orders => {
+    this.loadFailed = false;
+    this.orderService.getCustomerOrders(cust).subscribe({
+      error: () => {
+        this.isLoading = false;
+        this.loadFailed = true;
+        this.errorMessage = 'We couldn\'t load your orders right now. Please refresh the page in a moment.';
+      },
+      next: orders => {
       this.isLoading = false;
       this.orders = orders;
 
@@ -120,6 +132,7 @@ export class TrackOrderComponent implements OnInit {
         if (found) {
           this.openOrderModal(found);
         }
+      }
       }
     });
   }
@@ -216,11 +229,12 @@ export class TrackOrderComponent implements OnInit {
   }
 
   getWhatsAppSupportUrl(): string {
-    if (!this.selectedOrder) return 'https://wa.me/919361416827';
+    const wa = `https://wa.me/${this.storeSettings.phoneDigits()}`;
+    if (!this.selectedOrder) return wa;
     const text = encodeURIComponent(
       `Hello Craftora 3D! I am inquiring about my order: ${this.selectedOrder.id} (${this.selectedOrder.customer.fullName}).`
     );
-    return `https://wa.me/919361416827?text=${text}`;
+    return `${wa}?text=${text}`;
   }
 
   getPrimaryProductName(order?: Order | null): string {

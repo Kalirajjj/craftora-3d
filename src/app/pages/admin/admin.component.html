@@ -13,24 +13,40 @@
       <a routerLink="/admin/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
         <i class="pi pi-home"></i><span>Dashboard</span>
       </a>
+
+      <div class="admin-menu-group" role="group" aria-labelledby="menu-group-creation">
+        <span class="admin-menu-group-title" id="menu-group-creation"><i class="pi pi-pencil"></i>Creation</span>
+        <a routerLink="/admin/categories" routerLinkActive="active">
+          <i class="pi pi-th-large"></i><span>Categories</span>
+        </a>
+        <a routerLink="/admin/products/new" routerLinkActive="active">
+          <i class="pi pi-plus-circle"></i><span>Create Product</span>
+        </a>
+        <a routerLink="/admin/products" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
+          <i class="pi pi-box"></i><span>Product List</span>
+        </a>
+        <a routerLink="/admin/offers" routerLinkActive="active">
+          <i class="pi pi-percentage"></i><span>Offers &amp; Banners</span>
+        </a>
+      </div>
+
       <a routerLink="/admin/orders" routerLinkActive="active">
         <i class="pi pi-shopping-bag"></i><span>Orders</span>
       </a>
-      <a routerLink="/admin/products/new" routerLinkActive="active">
-        <i class="pi pi-plus-circle"></i><span>Create Product</span>
-      </a>
-      <a routerLink="/admin/products" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
-        <i class="pi pi-box"></i><span>Product List</span>
-      </a>
-      <a routerLink="/admin/offers" routerLinkActive="active">
-        <i class="pi pi-percentage"></i><span>Offers &amp; Banners</span>
-      </a>
-      <a routerLink="/admin/requests" routerLinkActive="active">
-        <i class="pi pi-inbox"></i><span>Quote Requests</span>
-      </a>
-      <a routerLink="/admin/messages" routerLinkActive="active">
-        <i class="pi pi-envelope"></i><span>Customer Messages</span>
-        <span class="admin-menu-badge" *ngIf="unreadMessagesCount > 0">{{ unreadMessagesCount }}</span>
+
+      <div class="admin-menu-group" role="group" aria-labelledby="menu-group-requests">
+        <span class="admin-menu-group-title" id="menu-group-requests"><i class="pi pi-comments"></i>Requests &amp; Messages</span>
+        <a routerLink="/admin/requests" routerLinkActive="active">
+          <i class="pi pi-inbox"></i><span>Quote Requests</span>
+        </a>
+        <a routerLink="/admin/messages" routerLinkActive="active">
+          <i class="pi pi-envelope"></i><span>Customer Messages</span>
+          <span class="admin-menu-badge" *ngIf="unreadMessagesCount > 0">{{ unreadMessagesCount }}</span>
+        </a>
+      </div>
+
+      <a routerLink="/admin/settings" routerLinkActive="active">
+        <i class="pi pi-sliders-h"></i><span>Store Settings</span>
       </a>
       <a routerLink="/admin/users/new" routerLinkActive="active">
         <i class="pi pi-users"></i><span>Admin Users</span>

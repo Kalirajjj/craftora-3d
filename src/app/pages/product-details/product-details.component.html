@@ -1,3 +1,21 @@
+<!-- Loading / not found / error states (the page used to stay blank) -->
+<div class="pd-state" *ngIf="loadState === 'loading'" role="status" aria-live="polite">
+  <div class="pd-spinner" aria-hidden="true"></div>
+  <p>Loading product…</p>
+</div>
+<div class="pd-state" *ngIf="loadState === 'notFound'" role="alert">
+  <i class="pi pi-search" aria-hidden="true"></i>
+  <h2>We couldn't find that product</h2>
+  <p>It may have been removed or the link is incorrect.</p>
+  <a routerLink="/shop" class="btn btn-primary">Browse the shop</a>
+</div>
+<div class="pd-state" *ngIf="loadState === 'error'" role="alert">
+  <i class="pi pi-wifi" aria-hidden="true"></i>
+  <h2>This product couldn't be loaded</h2>
+  <p>Please check your connection and try again.</p>
+  <button type="button" class="btn btn-primary" (click)="retryLoad()">Try again</button>
+</div>
+
 <div class="product-page-root" *ngIf="product">
   
   <!-- Toast Notification Alert -->
@@ -188,7 +206,16 @@
 
         <p class="tax-shipping-subtext">
           <i class="pi pi-check"></i>
-          <span>Inclusive of all taxes &amp; Atelier precision packing. Free delivery on orders over ₹499.</span>
+          <span>Inclusive of all taxes &amp; Atelier precision packing. Free delivery on orders of ₹{{ storeSettings.freeDeliveryMin() }} or more.</span>
+        </p>
+        <!-- Cash on Delivery: depends on the delivery state (store setting COD_STATES) -->
+        <p class="cod-line" *ngIf="storeSettings.codEnabled()"
+           [class.cod-yes]="codAddress && storeSettings.isCodState(codAddress.state)"
+           [class.cod-no]="codAddress && !storeSettings.isCodState(codAddress.state)">
+          <i class="pi pi-truck" aria-hidden="true"></i>
+          <span *ngIf="!codAddress">Cash on Delivery available in {{ storeSettings.codStatesLabel() }}.</span>
+          <span *ngIf="codAddress && storeSettings.isCodState(codAddress.state)">Cash on Delivery available to your address in {{ codAddress.city }}.</span>
+          <span *ngIf="codAddress && !storeSettings.isCodState(codAddress.state)">Cash on Delivery isn't available in {{ codAddress.state }} yet. Pay online at checkout.</span>
         </p>
       </div>
 
@@ -256,9 +283,6 @@
               [class.active]="selectedSize.id === size.id"
               (click)="selectSize(size)">
               <span class="size-title">{{ size.label }}</span>
-              <span class="size-diff" *ngIf="size.priceDelta !== 0">
-                {{ size.priceDelta > 0 ? '+₹' + size.priceDelta : '-₹' + (-size.priceDelta) }}
-              </span>
             </button>
           </div>
         </div>
@@ -286,14 +310,26 @@
           </div>
         </div>
 
-        <!-- PERSONALIZED EMBOSSING / CUSTOM ENGRAVED TEXT -->
-        <div class="custom-block engraving-block">
+        <!-- PERSONALIZED EMBOSSING / CUSTOM ENGRAVED TEXT (not shown when the admin set its own fields) -->
+        <div class="custom-block personalise-note" *ngIf="productHasCustomization">
+          <i class="pi pi-pencil"></i>
+          <div>
+            <strong>Personalised for you</strong>
+            <span>You'll enter {{ customizationFields.length === 1 ? customizationFields[0].label : 'your details' }} when you click Buy Now or Add to Cart.</span>
+            <span class="no-return-note">
+              This item is made only for you, so it can't be returned or exchanged unless it arrives damaged. Please check names and spellings carefully.
+              Before we start printing, we'll send you your details to confirm, so there's nothing to worry about. Thanks for understanding!
+              <a routerLink="/refund-policy">Refund policy</a>
+            </span>
+          </div>
+        </div>
+        <div class="custom-block engraving-block" *ngIf="!productHasCustomization">
           <div class="engraving-toggle-row" (click)="toggleCustomEngraving()">
             <div class="engraving-checkbox-circle" [class.checked]="hasCustomEngraving">
               <i class="pi pi-check" *ngIf="hasCustomEngraving"></i>
             </div>
             <div class="engraving-label-text">
-              <strong>Personalized Base Engraving (+₹50)</strong>
+              <strong>Personalized Base Engraving</strong>
               <span>Custom recessed typography embossed onto the base platform.</span>
             </div>
           </div>
@@ -362,6 +398,7 @@
             <span>Add to Cart</span>
           </button>
         </div>
+
 
         <!-- Success Toast under CTAs -->
         <div class="cart-added-inline-banner" *ngIf="addedAlert">
@@ -711,8 +748,92 @@
   </div>
 
   <!-- ========================================================================= -->
+  <!-- 10b. PERSONALISATION POPUP (fields set by the admin on the product)       -->
+  <!-- ========================================================================= -->
+  <div class="auth-prompt-backdrop" *ngIf="showCustomizePopup && product" (click)="closeCustomizePopup()">
+    <form class="auth-prompt-card customize-card" role="dialog" aria-modal="true" aria-labelledby="customize-title"
+          (click)="$event.stopPropagation()" (ngSubmit)="confirmCustomization()" novalidate>
+      <div class="customize-card-head">
+        <div class="auth-prompt-icon-ring small"><i class="pi pi-pencil"></i></div>
+        <div>
+          <h3 class="auth-prompt-title" id="customize-title">Personalise your {{ product.name }}</h3>
+          <p class="auth-prompt-desc">We'll print exactly what you enter, so please check the spelling.</p>
+        </div>
+        <button type="button" class="customize-close" (click)="closeCustomizePopup()" aria-label="Close">×</button>
+      </div>
+
+      <p class="customize-multi-note" *ngIf="customValues.length > 1">
+        You're ordering {{ customValues.length }} items. Enter the details for each one.
+      </p>
+      <div class="customize-units">
+        <fieldset class="customize-unit" *ngFor="let set of customValues; let u = index" [class.is-multi]="customValues.length > 1">
+          <legend *ngIf="customValues.length > 1">Item {{ u + 1 }} of {{ customValues.length }}</legend>
+          <div class="customize-fields">
+            <ng-container *ngFor="let field of customizationFields; let i = index">
+            <label class="customize-field" *ngIf="isFieldShown(field, set)" [class.has-error]="customErrors[u][field.label]">
+              <span class="customize-label">
+                {{ field.label }} <em *ngIf="field.required" aria-hidden="true">*</em>
+                <small *ngIf="!field.required">(optional)</small>
+                <small class="customize-count" *ngIf="field.type !== 'SELECT' && field.maxLength">{{ charCount(u, field.label) }}/{{ field.maxLength }}</small>
+              </span>
+              <input *ngIf="field.type === 'TEXT'" type="text" [name]="'cust-' + u + '-' + i" [(ngModel)]="set[field.label]"
+                     [attr.maxlength]="field.maxLength || null" [placeholder]="field.placeholder || ''" [attr.aria-required]="field.required"
+                     autocomplete="off" />
+              <textarea *ngIf="field.type === 'TEXTAREA'" rows="3" [name]="'cust-' + u + '-' + i" [(ngModel)]="set[field.label]"
+                        [attr.maxlength]="field.maxLength || null" [placeholder]="field.placeholder || ''" [attr.aria-required]="field.required"></textarea>
+              <select *ngIf="field.type === 'SELECT'" [name]="'cust-' + u + '-' + i" [(ngModel)]="set[field.label]" [attr.aria-required]="field.required">
+                <option value="">Choose…</option>
+                <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
+              </select>
+              <span class="customize-error" *ngIf="customErrors[u][field.label]">{{ customErrors[u][field.label] }}</span>
+            </label>
+            </ng-container>
+          </div>
+          <button type="button" class="customize-copy" *ngIf="u === 0 && customValues.length > 1" (click)="copyFirstToAll()">
+            <i class="pi pi-copy"></i> Copy Item 1 details to all items
+          </button>
+        </fieldset>
+      </div>
+
+      <p class="customize-return-note">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <span>Personalised items can't be returned unless damaged, so please double-check spellings. We'll send your details to confirm before printing starts.</span>
+      </p>
+
+      <div class="auth-prompt-actions">
+        <button type="button" class="btn btn-secondary auth-btn-cancel" (click)="closeCustomizePopup()">Cancel</button>
+        <button type="submit" class="btn btn-primary auth-btn-ok">
+          <i class="pi" [ngClass]="customizeAction === 'buy' ? 'pi-bolt' : 'pi-shopping-bag'"></i>
+          {{ customizeAction === 'buy' ? 'Continue to Buy' : 'Add to Cart' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ========================================================================= -->
   <!-- 11. SIGN IN REQUIRED PROMPT MODAL (BUY NOW FLOW)                          -->
   <!-- ========================================================================= -->
+  <!-- Store offline: Buy Now is paused, Add to Cart still works -->
+  <div class="auth-prompt-backdrop" *ngIf="showOfflinePopup" (click)="closeOfflinePopup()" (keydown.escape)="closeOfflinePopup()">
+    <div class="auth-prompt-card offline-card" role="dialog" aria-modal="true" aria-labelledby="offline-title" (click)="$event.stopPropagation()">
+      <button type="button" class="offline-close" (click)="closeOfflinePopup()" aria-label="Close"><i class="pi pi-times"></i></button>
+      <div class="auth-prompt-icon-ring offline-ring">
+        <i class="pi pi-moon"></i>
+      </div>
+      <h3 class="auth-prompt-title" id="offline-title">We're not taking orders today</h3>
+      <p class="auth-prompt-desc">{{ storeSettings.offlineMessage() }}</p>
+      <p class="offline-tip"><i class="pi pi-shopping-bag" aria-hidden="true"></i> Your cart is saved, so you can order in a click when we're back.</p>
+      <div class="auth-prompt-actions">
+        <button type="button" class="btn btn-secondary auth-btn-cancel" (click)="closeOfflinePopup()">
+          OK, got it
+        </button>
+        <button type="button" class="btn btn-primary auth-btn-ok" (click)="addToCartFromOffline()">
+          <i class="pi pi-cart-plus"></i> Add to cart
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="auth-prompt-backdrop" *ngIf="showSignInPrompt" (click)="onCancelSignIn()" role="dialog" aria-modal="true">
     <div class="auth-prompt-card" (click)="$event.stopPropagation()">
       <div class="auth-prompt-icon-ring">

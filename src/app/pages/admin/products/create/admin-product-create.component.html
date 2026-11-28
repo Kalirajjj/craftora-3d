@@ -7,17 +7,95 @@
   <form class="admin-form" *ngIf="!isLoadingProduct && (!productId || productForm.name)" (ngSubmit)="save(productNgForm)" #productNgForm="ngForm">
     <label><span>Product name *</span><input type="text" name="name" [(ngModel)]="productForm.name" required maxlength="140" /></label>
     <div class="two-column">
-      <label><span>Category *</span><input name="category" [(ngModel)]="productForm.category" required placeholder="Home Décor" /></label>
+      <label>
+        <span>Category * <a class="inline-link" routerLink="/admin/categories">Manage categories</a></span>
+        <select name="categoryId" [(ngModel)]="productForm.categoryId" required [disabled]="isLoadingCategories || !categories.length">
+          <option [ngValue]="null" disabled>{{ isLoadingCategories ? 'Loading categories…' : categories.length ? 'Choose a category' : 'No categories yet' }}</option>
+          <option *ngFor="let c of categories" [ngValue]="c.id">{{ c.name }}{{ c.active ? '' : ' (hidden)' }}</option>
+        </select>
+        <small class="field-hint" *ngIf="!isLoadingCategories && !categories.length">Create a category first on the <a routerLink="/admin/categories">Categories</a> page.</small>
+        <small class="field-hint error-text" *ngIf="categoriesError">{{ categoriesError }}</small>
+      </label>
       <label><span>Price (₹) *</span><input type="number" name="price" [(ngModel)]="productForm.price" required min="1" step="0.01" /></label>
     </div>
     <label><span>Description</span><textarea name="description" [(ngModel)]="productForm.description" rows="4" maxlength="2000"></textarea></label>
-    <div class="image-picker-field"><label><span>Product images {{ productId ? '' : '*' }} <small>Up to {{ maxImages }} JPEG, PNG or WebP images; 5 MB each</small></span></label><div class="current-images" *ngIf="productId && currentImages.length && !selectedImages.length"><img *ngFor="let image of currentImages" [src]="image" alt="Current product image" /></div><p class="selected-summary" *ngIf="productId && currentImages.length && !selectedImages.length">Current images are kept unless you upload a replacement gallery.</p><button class="button image-picker-button" type="button" (click)="openImageDialog()">＋ {{ selectedImages.length ? 'Manage images' : productId ? 'Replace images' : 'Upload images' }}</button><div class="selected-summary" *ngIf="selectedImages.length">{{ selectedImages.length }} replacement image(s) selected · first image is the cover</div></div>
+    <div class="image-picker-field"><label><span>Product images {{ productId ? '' : '*' }} <small>Up to {{ maxImages }} JPEG, PNG or WebP images; 5 MB each</small></span></label><div class="current-images" *ngIf="productId && currentImages.length && !selectedImages.length"><img *ngFor="let image of currentImages" [src]="image" (error)="onImageError($event)" alt="Current product image" /></div><p class="selected-summary" *ngIf="productId && currentImages.length && !selectedImages.length">Current images are kept unless you upload a replacement gallery.</p><button class="button image-picker-button" type="button" (click)="openImageDialog()">＋ {{ selectedImages.length ? 'Manage images' : productId ? 'Replace images' : 'Upload images' }}</button><div class="selected-summary" *ngIf="selectedImages.length">{{ selectedImages.length }} replacement image(s) selected · first image is the cover</div></div>
     <label><span>Available colors <small>Separate colors with commas</small></span><input name="colors" [(ngModel)]="productForm.availableColors" placeholder="Matte black, Teal" /></label>
     <div class="two-column">
       <label><span>Dimensions</span><input name="dimensions" [(ngModel)]="productForm.dimensions" placeholder="120 x 120 x 220 mm" /></label>
       <label><span>Weight (grams)</span><input type="number" name="weightGrams" [(ngModel)]="productForm.weightGrams" min="1" /></label>
     </div>
+    <section class="stock-section">
+      <label><span>Stock (units available to sell)</span>
+        <input type="number" name="stockAvailable" [(ngModel)]="stockAvailable" min="0" step="1"
+               [placeholder]="productId ? 'Not set yet (starts at 100)' : 'Leave empty for 100'" />
+      </label>
+      <small class="field-hint" *ngIf="stockReserved > 0">{{ stockReserved }} more unit(s) are held in customers' unpaid checkouts.</small>
+      <small class="field-hint" *ngIf="stockAvailable === 0">At 0, customers can't order this product.</small>
+    </section>
+
+    <section class="customize-section" [class.is-on]="customizationEnabled">
+      <div class="customize-head">
+        <div>
+          <strong>Customization</strong>
+          <small>Ask the customer for details when they buy, like the name for a keychain or name board.</small>
+        </div>
+        <button type="button" class="button customize-toggle" [class.active]="customizationEnabled" (click)="toggleCustomization()" [attr.aria-pressed]="customizationEnabled">
+          {{ customizationEnabled ? '✓ Customizable' : '＋ Customize' }}
+        </button>
+      </div>
+
+      <ng-container *ngIf="customizationEnabled">
+        <div class="cf-card" *ngFor="let field of customizationFields; let i = index">
+          <div class="cf-card-top">
+            <span class="cf-number">Field {{ i + 1 }}</span>
+            <div class="cf-actions">
+              <button type="button" class="cf-icon" (click)="moveCustomizationField(i, -1)" [disabled]="i === 0" aria-label="Move field up">↑</button>
+              <button type="button" class="cf-icon" (click)="moveCustomizationField(i, 1)" [disabled]="i === customizationFields.length - 1" aria-label="Move field down">↓</button>
+              <button type="button" class="cf-icon danger" (click)="removeCustomizationField(i)" aria-label="Remove field">×</button>
+            </div>
+          </div>
+          <div class="cf-grid">
+            <label class="cf-wide"><span>Field name *</span>
+              <input type="text" [name]="'cf-label-' + i" [(ngModel)]="field.label" maxlength="60" placeholder="e.g. Key Chain Name, Front name" />
+            </label>
+            <label><span>Input type</span>
+              <select [name]="'cf-type-' + i" [(ngModel)]="field.type" (ngModelChange)="onFieldTypeChange(field)">
+                <option *ngFor="let t of fieldTypes" [ngValue]="t.value">{{ t.label }}</option>
+              </select>
+            </label>
+            <label *ngIf="field.type !== 'SELECT'"><span>Max characters</span>
+              <input type="number" [name]="'cf-max-' + i" [(ngModel)]="field.maxLength" min="1" max="500" />
+            </label>
+            <label class="cf-wide" *ngIf="field.type === 'SELECT'"><span>Options <small>Separate with commas</small></span>
+              <input type="text" [name]="'cf-options-' + i" [(ngModel)]="field.optionsText" placeholder="Bold, Script, Classic" />
+            </label>
+            <label class="cf-wide" *ngIf="field.type !== 'SELECT'"><span>Hint shown in the box <small>Optional</small></span>
+              <input type="text" [name]="'cf-placeholder-' + i" [(ngModel)]="field.placeholder" maxlength="80" placeholder="e.g. Max 10 letters" />
+            </label>
+            <ng-container *ngIf="conditionSources(i).length">
+              <label><span>Show only when <small>Optional</small></span>
+                <select [name]="'cf-when-field-' + i" [(ngModel)]="field.showWhenField" (ngModelChange)="onConditionFieldChange(field)">
+                  <option value="">Always show</option>
+                  <option *ngFor="let src of conditionSources(i)" [value]="src.label.trim()">{{ src.label }}</option>
+                </select>
+              </label>
+              <label *ngIf="field.showWhenField"><span>is</span>
+                <select [name]="'cf-when-value-' + i" [(ngModel)]="field.showWhenValue">
+                  <option *ngFor="let opt of optionsOf(field.showWhenField)" [value]="opt">{{ opt }}</option>
+                </select>
+              </label>
+            </ng-container>
+            <label class="cf-check"><input type="checkbox" [name]="'cf-required-' + i" [(ngModel)]="field.required" /> Customer must fill this</label>
+          </div>
+        </div>
+        <button type="button" class="button cf-add" (click)="addCustomizationField()" [disabled]="customizationFields.length >= maxCustomizationFields">＋ Add another field</button>
+        <small class="field-hint">When a customer clicks Buy Now or Add to Cart, a popup asks for these details. You'll see what they entered on the Orders page.</small>
+      </ng-container>
+    </section>
+
     <div class="check-row"><label><input type="checkbox" name="featured" [(ngModel)]="productForm.featured" /> Featured on home page</label><label><input type="checkbox" name="inStock" [(ngModel)]="productForm.inStock" /> In stock</label></div>
+    <p class="notice error" *ngIf="errorMessage">{{ errorMessage }}</p>
     <div class="form-actions"><a routerLink="/admin/products" class="cancel-link">Cancel</a><button class="button primary" type="submit" [disabled]="productNgForm.invalid || isBusy">{{ isBusy ? 'Saving…' : productId ? 'Save changes' : 'Save product' }}</button></div>
   </form>
 </section>

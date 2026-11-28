@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { ListPagerComponent, pageSlice } from '../../../components/list-pager/list-pager.component';
 import { Component, OnInit, inject } from '@angular/core';
 import { CustomOrderRequest } from '../../../models/order.model';
 import { CustomRequestService, CustomRequestStatus } from '../../../services/custom-request.service';
@@ -7,7 +8,7 @@ import { forkJoin } from 'rxjs';
 @Component({
   selector: 'app-admin-requests',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ListPagerComponent],
   templateUrl: './admin-requests.component.html',
   styleUrls: ['./admin-requests.component.css']
 })
@@ -29,6 +30,13 @@ export class AdminRequestsComponent implements OnInit {
     { value: 'IN_PROGRESS', label: 'In progress', icon: 'pi-cog' },
     { value: 'COMPLETED', label: 'Completed', icon: 'pi-check-circle' }
   ];
+
+  /** Request list page (10 per page). */
+  page = 0;
+
+  get pagedRequests(): CustomOrderRequest[] {
+    return pageSlice(this.visibleRequests, this.page);
+  }
 
   get visibleRequests(): CustomOrderRequest[] {
     if (this.showDeleted) return this.requests;
@@ -69,6 +77,7 @@ export class AdminRequestsComponent implements OnInit {
 
   showRequestView(deleted: boolean): void {
     this.showDeleted = deleted;
+    this.page = 0;
     this.requests = deleted ? this.deletedRequests : this.activeRequests;
     this.expandedId = null;
     this.openStatusMenuId = null;
@@ -76,6 +85,7 @@ export class AdminRequestsComponent implements OnInit {
 
   selectStatus(status: CustomRequestStatus): void {
     this.selectedStatus = status;
+    this.page = 0;
     this.openStatusMenuId = null;
   }
 

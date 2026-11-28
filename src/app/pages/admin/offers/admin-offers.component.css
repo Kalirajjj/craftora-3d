@@ -829,3 +829,26 @@ form textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* HTML banner editor */
+.html-banner-editor{display:grid;gap:.75rem;padding:1.1rem;border:1px solid var(--border-color,#e2e8f0);border-radius:14px;background:var(--card-bg,#fff)}
+.html-banner-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.btn-starter{display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .9rem;border:1px dashed #00a896;border-radius:999px;background:transparent;color:#00a896;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.btn-starter:hover{background:rgba(0,168,150,.08)}
+.html-banner-grid{display:grid;grid-template-columns:minmax(0,1fr) 450px;gap:1.1rem;align-items:start}
+.html-code-field{display:grid;gap:.35rem}
+.html-code-field textarea{width:100%;min-height:330px;padding:.85rem;border:1px solid var(--border-color,#e2e8f0);border-radius:10px;background:#0d1117;color:#e6edf3;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;resize:vertical}
+.html-code-field textarea:focus{outline:none;border-color:#00a896;box-shadow:0 0 0 3px rgba(0,168,150,.18)}
+.char-count{justify-self:end;color:var(--text-secondary,#64748b);font-size:.75rem}
+.char-count.over{color:#dc2626;font-weight:700}
+.html-preview-panel{display:grid;gap:.45rem}
+.preview-label{display:flex;align-items:center;gap:.4rem;color:var(--text-secondary,#64748b);font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.html-preview-desktop{width:450px;max-width:100%;height:195px;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.12);background:#f1f5f9}
+.html-preview-mobile{width:300px;max-width:100%;height:195px;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.12);background:#f1f5f9}
+.preview-empty{height:100%;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:.85rem;border:2px dashed #cbd5e1;border-radius:16px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1100px){.html-banner-grid{grid-template-columns:1fr}}
+.card-banner-thumb .thumb-frame{position:absolute;inset:0;pointer-events:none}
+
+.starter-picker{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.starter-picker select{height:36px;padding:0 .6rem;border:1px solid var(--border-color,#d0d7de);border-radius:10px;background:var(--surface-color,#fff);color:var(--text-primary,#111);font:inherit;font-size:.82rem}

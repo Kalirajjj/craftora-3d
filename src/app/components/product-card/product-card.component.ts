@@ -81,7 +81,8 @@ export class ProductCardComponent implements OnDestroy {
 
   addToCart(event: MouseEvent): void {
     event.stopPropagation();
-    this.cartService.addToCart(this.product, 1);
+    // Personalised products open their customization popup instead of adding straight away.
+    if (!this.cartService.addToCart(this.product, 1)) return;
     this.isAdded = true;
 
     clearTimeout(this.timeoutId);
@@ -118,4 +119,4 @@ export class ProductCardComponent implements OnDestroy {
     clearTimeout(this.timeoutId);
     clearTimeout(this.copyTimeoutId);
   }
-}
+}

@@ -27,9 +27,6 @@
   <!-- Quick Presets Bar (Shown when creating/editing) -->
   <div class="preset-cards-strip" *ngIf="isEditing">
     <span class="preset-label"><i class="pi pi-bolt"></i> Quick Rule Presets:</span>
-    <button type="button" class="preset-chip" (click)="applyPreset('FREE_DELIVERY_299')">
-      <i class="pi pi-truck"></i> 1st Time Customer Free Delivery (>₹299)
-    </button>
     <button type="button" class="preset-chip" (click)="applyPreset('FLAT_50_OFF')">
       <i class="pi pi-tag"></i> 1st Time Customer Flat ₹50 Off
     </button>
@@ -50,13 +47,13 @@
       <!-- Title & Code -->
       <div class="two-column">
         <label>
-          <span>Offer Title * <small>(e.g. 1st Order Special: Free Delivery above ₹299)</small></span>
+          <span>Offer Title * <small>(e.g. Welcome Gift: Flat ₹50 off your first order)</small></span>
           <input
             type="text"
             name="title"
             [(ngModel)]="currentOffer.title"
             required
-            placeholder="e.g. First Order Special: Free Delivery"
+            placeholder="e.g. Welcome Gift: Flat ₹50 off"
           />
         </label>
 
@@ -89,7 +86,6 @@
         <label>
           <span>Offer Type *</span>
           <select name="type" [(ngModel)]="currentOffer.type" class="admin-select">
-            <option value="FREE_DELIVERY">Free Delivery (100% Shipping Waiver)</option>
             <option value="FLAT_DISCOUNT">Flat Discount (₹ Amount Off)</option>
             <option value="PERCENTAGE_DISCOUNT">Percentage Discount (% Off)</option>
           </select>
@@ -106,7 +102,7 @@
 
       <div class="two-column">
         <label>
-          <span>Minimum Order Amount (₹) <small>(e.g. 299 for free delivery above ₹299)</small></span>
+          <span>Minimum Order Amount (₹) <small>(e.g. 499 for orders above ₹499; 0 for no minimum)</small></span>
           <input
             type="number"
             name="minOrderAmount"
@@ -116,7 +112,7 @@
           />
         </label>
 
-        <label *ngIf="currentOffer.type !== 'FREE_DELIVERY'">
+        <label>
           <span>Discount Value {{ currentOffer.type === 'PERCENTAGE_DISCOUNT' ? '(%)' : '(₹)' }} *</span>
           <input
             type="number"
@@ -126,122 +122,59 @@
             placeholder="50"
           />
         </label>
-        <div *ngIf="currentOffer.type === 'FREE_DELIVERY'" class="free-shipping-note-box">
-          <i class="pi pi-info-circle"></i>
-          <span>Delivery charge (₹99) will be completely waived for orders meeting the minimum amount.</span>
-        </div>
-      </div>
-
-      <!-- Badge, Button & Active Toggle -->
-      <div class="three-column">
-        <label>
-          <span>Badge Text <small>(e.g. 1ST ORDER SPECIAL)</small></span>
-          <input
-            type="text"
-            name="badgeText"
-            [(ngModel)]="currentOffer.badgeText"
-            placeholder="1ST ORDER PERK"
-          />
-        </label>
-
-        <label>
-          <span>Button Text</span>
-          <input
-            type="text"
-            name="buttonText"
-            [(ngModel)]="currentOffer.buttonText"
-            placeholder="Shop Now"
-          />
-        </label>
-
-        <label>
-          <span>Button Target URL</span>
-          <input
-            type="text"
-            name="buttonLink"
-            [(ngModel)]="currentOffer.buttonLink"
-            placeholder="/shop"
-          />
-        </label>
       </div>
 
       <!-- =====================================================================
-           BANNER IMAGE UPLOAD & SIZING GUIDELINES
+           BANNER DESIGN: HTML + LIVE PREVIEW
            ===================================================================== -->
-      <div class="image-upload-section">
-        <div class="section-label-row">
+      <div class="html-banner-editor">
+        <div class="html-banner-head">
           <span class="upload-title">
-            <i class="pi pi-image"></i>
-            <span>Promotional Banner Image *</span>
+            <i class="pi pi-code"></i>
+            <span>Home page banner (HTML) *</span>
           </span>
-          <span class="size-guideline-badge">
-            <i class="pi pi-check"></i> Recommended Size: 1200 × 380 px (3:1 Widescreen)
+          <span class="starter-picker">
+            <select [(ngModel)]="bannerStyle" name="bannerStyle" aria-label="Banner design">
+              <option *ngFor="let s of bannerStyles" [value]="s.value">{{ s.label }}</option>
+            </select>
+            <button type="button" class="btn-starter" (click)="insertStarterBanner()">
+              <i class="pi pi-sparkles"></i> Insert design
+            </button>
           </span>
         </div>
         <p class="upload-help-text">
-          Upload an image with optimal dimensions of <strong>1200 × 380 px</strong> (or 800 × 320 px) so it renders sharply in the single-row banner container on the home page. Formats: PNG, JPG, WebP, SVG.
+          Write the banner in HTML, with an optional <code>&lt;style&gt;</code> block. The preview updates as you type.
+          Scripts don't run (they're blocked for safety). Use images from Cloudinary or this site, and links like <code>href="/shop"</code>.
         </p>
 
-        <!-- Dropzone / Picker -->
-        <div class="banner-dropzone">
-          <input
-            type="file"
-            id="bannerFileInput"
-            accept="image/*"
-            (change)="onFileSelected($event)"
-            class="hidden-file-input"
-          />
-          <label for="bannerFileInput" class="dropzone-label">
-            <i class="pi pi-cloud-upload upload-icon"></i>
-            <span class="dropzone-text">Click or drag &amp; drop an image here to upload</span>
-            <small class="file-specs">Supports PNG, JPG, WebP, SVG · Optimal 1200×380 px · Max 4MB</small>
+        <div class="html-banner-grid">
+          <label class="html-code-field">
+            <span class="sr-only">Banner HTML</span>
+            <textarea
+              name="bannerHtml"
+              [(ngModel)]="currentOffer.bannerHtml"
+              rows="16"
+              spellcheck="false"
+              placeholder="&lt;div style=&quot;height:100%;padding:24px;background:#0f3b44;color:#fff&quot;&gt;&#10;  &lt;h2&gt;Flat ₹50 off&lt;/h2&gt;&#10;  &lt;p&gt;Use code WELCOME50&lt;/p&gt;&#10;&lt;/div&gt;"></textarea>
+            <small class="char-count" [class.over]="(currentOffer.bannerHtml?.length || 0) > 50000">
+              {{ (currentOffer.bannerHtml?.length || 0) | number }} / 50,000 characters
+            </small>
           </label>
-        </div>
 
-        <!-- Preset Banners Selector -->
-        <div class="preset-banners-selector">
-          <span class="sub-label">Or choose a pre-designed vector banner:</span>
-          <div class="preset-thumbs-row">
-            <button
-              type="button"
-              *ngFor="let p of presetBanners"
-              class="preset-thumb-btn"
-              [class.active]="currentOffer.bannerImageUrl === p.url"
-              (click)="selectPresetBanner(p.url)">
-              <img [src]="p.url" [alt]="p.label" />
-              <span>{{ p.label }}</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Live Banner Preview Card -->
-        <div class="live-preview-box" *ngIf="bannerImagePreview">
-          <div class="preview-header">
-            <span>
-              <i class="pi pi-desktop"></i>
-              <strong>Home Page Single-Row Live Preview</strong>
-            </span>
-            <span class="preview-dimensions-tag" *ngIf="bannerImageDimensions">
-              {{ bannerImageDimensions }}
-            </span>
-          </div>
-
-          <div class="home-banner-simulation">
-            <div class="simulated-banner-card">
-              <img [src]="bannerImagePreview" alt="Banner Preview" class="sim-banner-img" />
-              <div class="sim-content-overlay">
-                <span class="sim-badge">{{ currentOffer.badgeText || 'SPECIAL OFFER' }}</span>
-                <h3 class="sim-title">{{ currentOffer.title || 'Special Promotion' }}</h3>
-                <p class="sim-desc">{{ currentOffer.description }}</p>
-                <div class="sim-bottom-row">
-                  <div class="sim-code-pill">
-                    <span>CODE:</span>
-                    <strong>{{ currentOffer.code || 'CODE' }}</strong>
-                  </div>
-                  <button type="button" class="sim-cta-btn">{{ currentOffer.buttonText || 'Shop Now' }}</button>
-                </div>
-              </div>
+          <div class="html-preview-panel">
+            <span class="preview-label"><i class="pi pi-desktop"></i> Live preview · exact home page size</span>
+            <div class="html-preview-desktop">
+              <app-offer-banner-frame *ngIf="currentOffer.bannerHtml?.trim(); else emptyPreview"
+                [html]="currentOffer.bannerHtml || ''" [label]="currentOffer.title || 'Offer banner'"></app-offer-banner-frame>
             </div>
+            <span class="preview-label"><i class="pi pi-mobile"></i> Phone</span>
+            <div class="html-preview-mobile">
+              <app-offer-banner-frame *ngIf="currentOffer.bannerHtml?.trim(); else emptyPreview"
+                [html]="currentOffer.bannerHtml || ''" [label]="currentOffer.title || 'Offer banner'"></app-offer-banner-frame>
+            </div>
+            <ng-template #emptyPreview>
+              <div class="preview-empty">Your banner will appear here.</div>
+            </ng-template>
           </div>
         </div>
       </div>
@@ -271,23 +204,27 @@
     <div class="list-heading-bar">
       <h2>Configured Offers ({{ offers.length }})</h2>
       <span class="live-count-badge">
-        {{ (offers | slice:0).length }} Active in Store
+        {{ activeCount }} Active in Store
       </span>
     </div>
 
     <div class="empty-offers-state" *ngIf="offers.length === 0 && !isLoading">
       <i class="pi pi-tag empty-icon"></i>
       <h3>No offers created yet</h3>
-      <p>Create your first offer to incentivize new buyers with free delivery or instant discounts.</p>
+      <p>Create your first offer to give customers an instant discount.</p>
       <button type="button" class="button primary" (click)="startCreateNew()">Create Offer Now</button>
     </div>
 
     <!-- Offers Grid -->
     <div class="offers-grid" *ngIf="offers.length > 0">
-      <div class="offer-admin-card" *ngFor="let offer of offers" [class.is-inactive]="!offer.active">
+      <div class="offer-admin-card" *ngFor="let offer of pagedOffers" [class.is-inactive]="!offer.active">
         <!-- Banner Thumbnail -->
         <div class="card-banner-thumb">
-          <img [src]="offer.bannerImageUrl" [alt]="offer.title" onerror="this.src='/images/offers/free-delivery-299.svg'" />
+          <app-offer-banner-frame *ngIf="offer.bannerHtml; else imageThumb" class="thumb-frame"
+            [html]="offer.bannerHtml" [label]="offer.title"></app-offer-banner-frame>
+          <ng-template #imageThumb>
+            <img [src]="offer.bannerImageUrl" [alt]="offer.title" onerror="this.src='/images/offers/first-order-50.svg'" />
+          </ng-template>
           <span class="status-pill" [class.active-pill]="offer.active" [class.inactive-pill]="!offer.active">
             {{ offer.active ? '● Live on Home' : '○ Disabled' }}
           </span>
@@ -349,5 +286,6 @@
         </div>
       </div>
     </div>
+    <app-list-pager [total]="offers.length" [pageSize]="pageSize" [(page)]="page" label="offers"></app-list-pager>
   </div>
 </section>

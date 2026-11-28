@@ -1,3 +1,4 @@
+import { INDIAN_STATES } from '../../utils/indian-states';
 import { Component, inject, OnInit, OnDestroy, PLATFORM_ID, NgZone, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -8,11 +9,13 @@ import { timeout } from 'rxjs/operators';
 import { CartService } from '../../services/cart.service';
 import { OrderService } from '../../services/order.service';
 import { OfferService } from '../../services/offer.service';
+import { StoreSettingsService } from '../../services/store-settings.service';
 import { CustomerAuthService } from '../../services/customer-auth.service';
 import { RazorpayService } from '../../services/razorpay.service';
 import { AppConfigService } from '../../services/app-config.service';
 import { CartItem, CustomerInfo, Order, CheckoutRequest, CheckoutResponse, PaymentVerificationRequest, PaymentVerificationResponse } from '../../models/order.model';
 import { Offer } from '../../models/offer.model';
+import { customizationSignature } from '../../models/product.model';
 import { buildRazorpayCheckoutOptions } from '../../utils/razorpay-options-builder';
 import { PaymentLifecycleManager, PaymentLifecycleState } from '../../utils/payment-lifecycle';
 
@@ -43,6 +46,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   cartService = inject(CartService);
   private orderService = inject(OrderService);
   private offerService = inject(OfferService);
+  readonly storeSettings = inject(StoreSettingsService);
   private customerAuth = inject(CustomerAuthService);
   private razorpayService = inject(RazorpayService);
   private appConfig = inject(AppConfigService);
@@ -90,15 +94,40 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     saveForFuture: true
   };
 
-  indianStates: string[] = [
-    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
-    'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand',
-    'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur',
-    'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
-    'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
-    'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Puducherry',
-    'Chandigarh', 'Jammu and Kashmir', 'Ladakh'
-  ];
+  indianStates: string[] = INDIAN_STATES;
+
+  /** Cash on Delivery only for the delivery states in store setting COD_STATES (any spelling). */
+  get codAllowed(): boolean {
+    return !!this.selectedAddress && this.storeSettings.isCodState(this.selectedAddress.state);
+  }
+
+  /** Shown on the COD option when it can't be used for the chosen address. */
+  codNotice = '';
+
+  selectCod(): void {
+    if (this.codAllowed) {
+      this.selectedPaymentMethod = 'COD';
+      this.codNotice = '';
+    } else {
+      this.codNotice = this.codUnavailableText();
+    }
+  }
+
+  codUnavailableText(): string {
+    const where = this.storeSettings.codStatesLabel();
+    return where ? `Cash on Delivery is available only in ${where}. Please choose an online payment.`
+                 : 'Cash on Delivery is not available right now. Please choose an online payment.';
+  }
+
+  /** If the delivery address changed to a state without COD, switch to online payment. */
+  private syncCodWithAddress(): void {
+    if (this.selectedPaymentMethod === 'COD' && !this.codAllowed) {
+      this.selectedPaymentMethod = 'UPI';
+      this.codNotice = this.codUnavailableText();
+    } else if (this.codAllowed) {
+      this.codNotice = '';
+    }
+  }
 
   // Shipping Method
   selectedShippingMethod: 'STANDARD' | 'EXPRESS' = 'STANDARD';
@@ -148,7 +177,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   get isPayButtonDisabled(): boolean {
-    return this.paymentLifecycle.isPayButtonDisabled || this.activeCheckoutItems.length === 0;
+    return this.paymentLifecycle.isPayButtonDisabled || this.activeCheckoutItems.length === 0 || !this.storeSettings.storeOnline();
   }
 
   get paymentFailed(): boolean {
@@ -219,6 +248,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.storeSettings.load(true); // fresh: the owner may have paused orders (store offline)
     // 1. Detect Buy Now Mode
     this.route.queryParams.subscribe(params => {
       this.isBuyNowMode = params['buyNow'] === 'true';
@@ -278,6 +308,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         }
       }
     }
+    // Nothing to check out: send the customer to the cart instead of an empty ₹0 checkout.
+    if (!this.isBuyNowMode && this.currentStep < 4 && this.cartService.cartItems().length === 0 && this.isBrowser()) {
+      this.router.navigate(['/cart']);
+    }
   }
 
   // Active items being checked out
@@ -289,25 +323,31 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   // Live Quantity Controls
+  /** Personalised lines hold details per item, so their quantity is fixed. */
+  isQuantityLocked(item: CartItem | null): boolean {
+    return !!item?.customization?.length;
+  }
+
   increaseQuantity(item: CartItem): void {
+    if (this.isQuantityLocked(item)) return;
     this.currentIdempotencyKey = null;
     if (this.isBuyNowMode && this.directItem) {
       this.cartService.updateDirectCheckoutQuantity(this.directItem.quantity + 1);
       this.directItem = this.cartService.getDirectCheckoutItem();
     } else {
-      this.cartService.updateQuantity(item.product.id, item.selectedColor, item.quantity + 1);
+      this.cartService.updateQuantity(item.product.id, item.selectedColor, 1, item.customization);
     }
     this.recheckCoupon();
   }
 
   decreaseQuantity(item: CartItem): void {
-    if (item.quantity <= 1) return;
+    if (item.quantity <= 1 || this.isQuantityLocked(item)) return;
     this.currentIdempotencyKey = null;
     if (this.isBuyNowMode && this.directItem) {
       this.cartService.updateDirectCheckoutQuantity(this.directItem.quantity - 1);
       this.directItem = this.cartService.getDirectCheckoutItem();
     } else {
-      this.cartService.updateQuantity(item.product.id, item.selectedColor, item.quantity - 1);
+      this.cartService.updateQuantity(item.product.id, item.selectedColor, -1, item.customization);
     }
     this.recheckCoupon();
   }
@@ -323,18 +363,18 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   get shippingFee(): number {
     if (this.subtotal === 0) return 0;
     if (this.selectedShippingMethod === 'EXPRESS') {
-      return 199;
+      return this.storeSettings.expressDeliveryFee();
     }
-    // Standard Delivery: Free if >= 999 or offer is FREE_DELIVERY
+    // Standard Delivery: free from the FREE_DELIVERY store setting (or an old free-delivery offer)
     if (this.appliedOffer && this.appliedOffer.type === 'FREE_DELIVERY') {
       if (this.appliedOffer.minOrderAmount <= 0 || this.subtotal >= this.appliedOffer.minOrderAmount) {
         return 0;
       }
     }
-    if (this.subtotal >= 999) {
+    if (this.subtotal >= this.storeSettings.freeDeliveryMin()) {
       return 0;
     }
-    return 99;
+    return this.storeSettings.standardDeliveryFee();
   }
 
   get discountAmount(): number {
@@ -350,10 +390,37 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     return 0;
   }
 
+  // ---- Gift wrap: a checkbox on each product row, ₹ per unit (store setting GIFT_WRAP_FEE) ----
+  /** Rows ticked for gift wrap, by product + colour + personalisation. */
+  giftWrapKeys = new Set<string>();
+
+  private lineKey(item: CartItem): string {
+    return `${item.product.id}|${item.selectedColor}|${customizationSignature(item.customization)}`;
+  }
+
+  isGiftWrapped(item: CartItem): boolean {
+    return this.giftWrapKeys.has(this.lineKey(item));
+  }
+
+  toggleItemGiftWrap(item: CartItem): void {
+    const key = this.lineKey(item);
+    if (this.giftWrapKeys.has(key)) this.giftWrapKeys.delete(key);
+    else this.giftWrapKeys.add(key);
+  }
+
+  /** Units being gift wrapped (each unit of a ticked row is wrapped). */
+  get giftWrapItems(): number {
+    return this.activeCheckoutItems.filter(it => this.isGiftWrapped(it)).reduce((n, it) => n + (it.quantity || 0), 0);
+  }
+
+  get giftWrapCharge(): number {
+    return this.giftWrapItems * this.storeSettings.giftWrapFee();
+  }
+
   get grandTotal(): number {
     const sub = this.subtotal;
     if (sub === 0) return 0;
-    return Math.max(0, sub - this.discountAmount + this.shippingFee);
+    return Math.max(0, sub - this.discountAmount + this.shippingFee) + this.giftWrapCharge;
   }
 
   // Promo Code Methods
@@ -365,16 +432,19 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const result = this.offerService.validateCouponCode(code, this.subtotal);
-    if (result.valid && result.offer) {
-      this.appliedOffer = result.offer;
-      this.couponSuccess = result.message;
-      this.couponError = '';
-      this.couponInput = code;
-    } else {
-      this.couponError = result.message;
-      this.couponSuccess = '';
-    }
+    this.offerService.validateCouponCode(code, this.subtotal).subscribe(result => {
+      if (result.valid && result.offer) {
+        this.appliedOffer = result.offer;
+        this.couponSuccess = result.message;
+        this.couponError = '';
+        this.couponInput = code;
+      } else {
+        this.couponError = result.message;
+        this.couponSuccess = '';
+      }
+      this.currentIdempotencyKey = null;
+      this.cdr.markForCheck();
+    });
   }
 
   removeCoupon(): void {
@@ -386,12 +456,15 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   private recheckCoupon(): void {
     if (this.appliedOffer) {
-      const result = this.offerService.validateCouponCode(this.appliedOffer.code, this.subtotal);
-      if (!result.valid) {
-        this.couponError = `Offer removed: ${result.message}`;
-        this.appliedOffer = null;
-        this.couponSuccess = '';
-      }
+      const code = this.appliedOffer.code;
+      this.offerService.validateCouponCode(code, this.subtotal).subscribe(result => {
+        if (!result.valid && this.appliedOffer?.code === code) {
+          this.couponError = `Offer removed: ${result.message}`;
+          this.appliedOffer = null;
+          this.couponSuccess = '';
+          this.cdr.markForCheck();
+        }
+      });
     }
   }
 
@@ -672,7 +745,13 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!this.storeSettings.storeOnline()) {
+      this.addressError = this.storeSettings.offlineMessage();
+      return;
+    }
+
     this.addressError = '';
+    this.syncCodWithAddress();
     this.paymentLifecycle.reset();
     if (!this.currentIdempotencyKey) {
       this.currentIdempotencyKey = this.generateIdempotencyKey();
@@ -710,6 +789,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     if (!this.selectedAddress) {
       this.addressError = 'Please select a delivery address.';
       this.currentStep = 1;
+      return;
+    }
+
+    if (this.selectedPaymentMethod === 'COD' && !this.codAllowed) {
+      this.syncCodWithAddress();
       return;
     }
 
@@ -765,13 +849,19 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       customerName: this.selectedAddress.fullName.trim(),
       customerEmail,
       shippingAddress: shippingAddr,
-      totalAmount: this.grandTotal,
-      shippingFee: this.shippingFee,
-      discountAmount: this.discountAmount,
+      customerPhone: this.selectedAddress.phone,
+      // The server prices the order itself: it looks up each product's price and
+      // calculates shipping and the coupon discount. Prices are never sent from the browser.
+      shippingMethod: this.selectedShippingMethod === 'EXPRESS' ? 'EXPRESS' : 'STANDARD',
+      couponCode: this.appliedOffer?.code || undefined,
+      paymentMethod: this.selectedPaymentMethod === 'COD' ? 'COD' : 'ONLINE',
+      shippingState: this.selectedAddress.state,
       items: this.activeCheckoutItems.map(item => ({
         productId: Number(item.product.id),
         quantity: item.quantity,
-        unitPrice: Number(item.product.price)
+        selectedColor: item.selectedColor,
+        ...(item.customization?.length ? { customization: item.customization } : {}),
+        ...(this.isGiftWrapped(item) ? { giftWrap: true } : {})
       }))
     };
 
@@ -788,8 +878,17 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       },
       error: (err: HttpErrorResponse) => {
         this.activePaymentSub = null;
+        // Only a timeout is ambiguous (the order may exist). Any other failure is final, so the
+        // next attempt must use a new idempotency key instead of replaying the failed one.
+        if (err.status !== 504 && err.status !== 0) {
+          this.currentIdempotencyKey = null;
+        }
         let reason = 'Unable to complete order creation. Please check your network and retry.';
-        if (err.status === 409) {
+        if (err.status === 502 || err.status === 503) {
+          reason = this.selectedPaymentMethod === 'COD'
+            ? 'We could not place your order right now. Please try again in a moment.'
+            : 'Online payment is temporarily unavailable. Please try again in a moment, or choose Cash / UPI on Delivery.';
+        } else if (err.status === 409) {
           reason = 'Inventory reservation conflict or insufficient stock for requested products.';
         } else if (err.status === 504 || err.status === 0) {
           reason = 'Network timeout contacting the order service. Your checkout attempt has been preserved; you can safely retry.';
@@ -832,9 +931,28 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       }
 
       // 1. If order is already confirmed (e.g. from an idempotent retry)
-      if (checkoutResp.paymentStatus === 'PAID' || checkoutResp.orderStatus === 'CONFIRMED') {
-        this.paymentLifecycle.onVerificationCompleted(attemptId, true);
-        this.finalizeSuccessfulOrder(checkoutResp, checkoutResp.paymentOrderId, checkoutResp.orderStatus);
+      if (checkoutResp.paymentStatus === 'PAID' || checkoutResp.paymentStatus === 'COD_PENDING' || checkoutResp.orderStatus === 'CONFIRMED') {
+        this.ngZone.run(() => {
+          const isCod = checkoutResp.paymentStatus === 'COD_PENDING';
+          this.paymentLifecycle.onOrderConfirmed(
+            attemptId,
+            isCod ? 'Order confirmed. Pay with cash or UPI on delivery.' : undefined
+          );
+          this.finalizeSuccessfulOrder(checkoutResp, checkoutResp.paymentOrderId, checkoutResp.orderStatus);
+          this.cdr.detectChanges();
+        });
+        return;
+      }
+
+      if (!checkoutResp.paymentOrderId) {
+        this.currentIdempotencyKey = null;
+        this.ngZone.run(() => {
+          this.paymentLifecycle.onInitializationFailed(
+            attemptId,
+            'Online payment could not be started for this order. Please try again.'
+          );
+          this.cdr.detectChanges();
+        });
         return;
       }
 
@@ -1196,7 +1314,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   ): void {
     this.placedOrder = {
       id: String(checkoutResp.orderId),
-      items: [...this.activeCheckoutItems],
+      items: this.activeCheckoutItems.map(it => (this.isGiftWrapped(it) ? { ...it, giftWrap: true } : it)),
       customer: {
         fullName: this.selectedAddress!.fullName,
         email: checkoutResp.customerEmail,
@@ -1209,9 +1327,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       subtotal: this.subtotal,
       deliveryFee: this.shippingFee,
       discount: this.discountAmount,
+      giftWrapCount: this.giftWrapItems || undefined,
+      giftWrapFee: this.giftWrapCharge || undefined,
       total: checkoutResp.totalAmount,
       status: (orderStatus === 'CONFIRMED' ? 'CONFIRMED' : 'Confirmed'),
-      paymentStatus: 'PAID',
+      paymentStatus: checkoutResp.paymentStatus === 'COD_PENDING' ? 'COD' : 'PAID',
       paymentMethod: this.getPaymentMethodLabel(),
       paymentOrderId: checkoutResp.paymentOrderId,
       transactionId: transactionId,

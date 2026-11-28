@@ -2334,3 +2334,72 @@ html[data-theme='dark'] .mobile-sticky-purchase-bar {
     gap: 0.5rem;
   }
 }
+
+/* Personalisation popup */
+.customize-card{max-width:500px;text-align:left;padding:1.6rem 1.6rem 1.4rem;max-height:90vh;overflow-y:auto}
+.customize-card-head{display:grid;grid-template-columns:auto 1fr auto;gap:.9rem;align-items:start;margin-bottom:1.1rem}
+.customize-card-head .auth-prompt-title{font-size:1.15rem;margin:0 0 .3rem}
+.customize-card-head .auth-prompt-desc{margin:0;font-size:.85rem}
+.auth-prompt-icon-ring.small{width:42px;height:42px;font-size:1.05rem;margin:0}
+.customize-close{width:34px;height:34px;border:1px solid var(--border-color);border-radius:50%;background:transparent;color:var(--text-secondary);font-size:1.3rem;line-height:1;cursor:pointer}
+.customize-close:hover{color:var(--text-primary)}
+.customize-fields{display:grid;gap:1rem;margin-bottom:1.4rem}
+.customize-field{display:grid;gap:.4rem}
+.customize-label{display:flex;align-items:baseline;gap:.35rem;color:var(--text-primary);font-size:.88rem;font-weight:700}
+.customize-label em{color:#dc2626;font-style:normal}
+.customize-label small{color:var(--text-secondary);font-weight:500}
+.customize-label .customize-count{margin-left:auto;font-variant-numeric:tabular-nums}
+.customize-field input,.customize-field textarea,.customize-field select{width:100%;padding:.75rem .85rem;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-color);color:var(--text-primary);font:inherit;font-size:.95rem;box-sizing:border-box;transition:border-color .15s ease,box-shadow .15s ease}
+.customize-field textarea{resize:vertical;min-height:84px}
+.customize-field input:focus,.customize-field textarea:focus,.customize-field select:focus{outline:none;border-color:var(--accent-color);box-shadow:0 0 0 3px rgba(0,168,150,.15)}
+.customize-field.has-error input,.customize-field.has-error textarea,.customize-field.has-error select{border-color:#dc2626}
+.customize-error{color:#dc2626;font-size:.78rem;font-weight:600}
+.personalise-note{display:flex;gap:.75rem;align-items:flex-start;padding:.85rem 1rem;border:1px dashed rgba(0,168,150,.45);border-radius:12px;background:rgba(0,168,150,.06)}
+.personalise-note i{margin-top:.15rem;color:var(--accent-color)}
+.personalise-note strong{display:block;color:var(--text-primary);font-size:.9rem}
+.personalise-note span{color:var(--text-secondary);font-size:.82rem}
+@media(max-width:480px){.customize-card{padding:1.2rem 1rem}.customize-card-head{grid-template-columns:1fr auto}.customize-card-head .auth-prompt-icon-ring{display:none}}
+.customize-multi-note{margin:-.4rem 0 1rem;padding:.6rem .8rem;border-radius:10px;background:rgba(0,168,150,.08);color:var(--text-primary);font-size:.85rem}
+.customize-units{display:grid;gap:1rem;margin-bottom:1.4rem}
+.customize-units .customize-fields{margin-bottom:0}
+.customize-unit{margin:0;padding:0;border:0;min-width:0}
+.customize-unit.is-multi{padding:.9rem 1rem 1rem;border:1px solid var(--border-color);border-radius:12px}
+.customize-unit legend{padding:0 .4rem;color:var(--accent-color);font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.customize-copy{margin-top:.8rem;padding:0;border:0;background:none;color:var(--accent-color);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.customize-copy:hover{text-decoration:underline}
+/* Loading / not found / error states */
+.pd-state{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:3rem 1.25rem;text-align:center;color:var(--text-secondary)}
+.pd-state h2{margin:0;color:var(--text-primary);font-size:1.4rem}
+.pd-state p{margin:0 0 .5rem}
+.pd-state > i{font-size:2rem;color:var(--accent-color)}
+.pd-spinner{width:36px;height:36px;border:3px solid var(--border-color);border-top-color:var(--accent-color);border-radius:50%;animation:pd-spin .8s linear infinite}
+@keyframes pd-spin{to{transform:rotate(360deg)}}
+
+/* Personalised items: no-return notice */
+.personalise-note .no-return-note{display:block;margin-top:.45rem;padding-top:.45rem;border-top:1px dashed rgba(0,168,150,.3);color:var(--text-primary);line-height:1.5}
+.personalise-note .no-return-note a{margin-left:.25rem;color:var(--accent-color);font-weight:700}
+.customize-return-note{display:flex;gap:.5rem;align-items:flex-start;margin:0 0 1rem;padding:.65rem .8rem;border-radius:10px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:var(--text-primary);font-size:.82rem;line-height:1.45}
+.customize-return-note i{margin-top:.15rem;color:#d97706}
+/* Cash on Delivery availability line */
+.cod-line{display:flex;align-items:center;gap:.45rem;margin:.35rem 0 0;color:var(--text-secondary);font-size:.85rem}
+.cod-line i{color:var(--accent-color)}
+.cod-line.cod-yes{color:#047857;font-weight:600}
+.cod-line.cod-no{color:#b45309;font-weight:600}
+.cod-line.cod-no i{color:#d97706}
+/* Store offline (orders paused) */
+.store-offline-note{display:flex;align-items:center;gap:.6rem;margin:0 0 1.25rem;padding:.8rem 1rem;border-radius:12px;
+  background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);color:var(--text-primary);font-size:.92rem;font-weight:600;line-height:1.45}
+.store-offline-note i{color:#d97706;font-size:1.05rem}
+.store-offline-note{margin:.85rem 0 0}
+.store-offline-note.is-flash{animation:offlineFlash .6s ease 2}
+@keyframes offlineFlash{50%{box-shadow:0 0 0 4px rgba(245,158,11,.35)}}
+
+/* Store offline popup */
+.offline-card { position: relative; }
+.offline-ring { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); color: #d97706; }
+.offline-tip { display: flex; align-items: center; justify-content: center; gap: .45rem; margin: -.25rem 0 1.25rem;
+  color: var(--text-secondary); font-size: .85rem; }
+.offline-tip i { color: var(--accent-color); }
+.offline-close { position: absolute; top: .75rem; right: .75rem; width: 32px; height: 32px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.offline-close:hover { background: rgba(0, 0, 0, .06); color: var(--text-primary); }

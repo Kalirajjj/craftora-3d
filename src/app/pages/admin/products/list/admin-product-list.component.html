@@ -93,6 +93,7 @@
       <input
         type="text"
         [(ngModel)]="searchQuery"
+        (ngModelChange)="page = 0"
         placeholder="Search product name, category, ID..."
         aria-label="Search products"
       />
@@ -100,7 +101,7 @@
         type="button"
         class="btn-clear-search"
         *ngIf="searchQuery"
-        (click)="searchQuery = ''"
+        (click)="searchQuery = ''; page = 0"
         aria-label="Clear search"
       >
         <i class="pi pi-times" aria-hidden="true"></i>
@@ -111,7 +112,7 @@
       <!-- Category Filter -->
       <div class="select-wrap">
         <i class="pi pi-tag select-icon" aria-hidden="true"></i>
-        <select [(ngModel)]="selectedCategory" aria-label="Filter by category">
+        <select [(ngModel)]="selectedCategory" (ngModelChange)="page = 0" aria-label="Filter by category">
           <option value="ALL">All Categories</option>
           <option *ngFor="let cat of categories" [value]="cat">{{ cat }}</option>
         </select>
@@ -121,7 +122,7 @@
       <!-- Stock Status Filter -->
       <div class="select-wrap">
         <i class="pi pi-filter select-icon" aria-hidden="true"></i>
-        <select [(ngModel)]="selectedStock" aria-label="Filter by availability">
+        <select [(ngModel)]="selectedStock" (ngModelChange)="page = 0" aria-label="Filter by availability">
           <option value="ALL">All Stock Statuses</option>
           <option value="IN_STOCK">In Stock Only</option>
           <option value="OUT_OF_STOCK">Out of Stock Only</option>
@@ -132,7 +133,7 @@
       <!-- Sort Filter -->
       <div class="select-wrap">
         <i class="pi pi-sort-alt select-icon" aria-hidden="true"></i>
-        <select [(ngModel)]="sortBy" aria-label="Sort products">
+        <select [(ngModel)]="sortBy" (ngModelChange)="page = 0" aria-label="Sort products">
           <option value="DEFAULT">Sort: Default</option>
           <option value="PRICE_LOW">Price: Low to High</option>
           <option value="PRICE_HIGH">Price: High to Low</option>
@@ -211,7 +212,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let product of filteredProducts">
+          <tr *ngFor="let product of pagedProducts">
             <!-- Product Column (Thumbnail + Details) -->
             <td class="col-product">
               <div class="product-info-cell">
@@ -238,6 +239,14 @@
                     {{ product.description }}
                   </span>
                   <span class="product-id-tag">ID: #{{ product.id }}</span>
+                  <div class="custom-fields-summary" *ngIf="product.customizationFields?.length">
+                    <a class="custom-chip" [routerLink]="['/admin/products', product.id, 'edit']" title="Edit customization fields">
+                      <i class="pi pi-pencil" aria-hidden="true"></i> Customizable
+                    </a>
+                    <span class="custom-field-item" *ngFor="let f of product.customizationFields">
+                      {{ f.label }} <small>· {{ typeLabels[f.type] }}{{ f.required ? '' : ', optional' }}{{ f.showWhenField ? ', if ' + f.showWhenField + ' = ' + f.showWhenValue : '' }}</small>
+                    </span>
+                  </div>
                 </div>
               </div>
             </td>
@@ -313,6 +322,8 @@
         </tbody>
       </table>
     </div>
+
+    <app-list-pager [total]="filteredProducts.length" [(page)]="page" label="products"></app-list-pager>
   </div>
 
   <!-- Delete Confirmation Modal Dialog -->

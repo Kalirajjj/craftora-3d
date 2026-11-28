@@ -1,9 +1,13 @@
-import { Product } from './product.model';
+import { CustomizationValue, Product } from './product.model';
 
 export interface CartItem {
   product: Product;
   quantity: number;
   selectedColor: string;
+  /** Personalisation the customer entered (e.g. the name to print). */
+  customization?: CustomizationValue[];
+  /** Customer ticked "Gift wrap" for this product row (each unit is wrapped). */
+  giftWrap?: boolean;
 }
 
 export interface CustomerInfo {
@@ -22,7 +26,9 @@ export type OrderStatus =
   | 'Printing' 
   | 'Shipped' 
   | 'Delivered' 
-  | 'Cancelled' 
+  | 'Cancelled'
+  | 'Payment Failed'
+  | 'Expired'
   | 'PENDING'
   | 'INVENTORY_RESERVED'
   | 'PAYMENT_PENDING'
@@ -47,22 +53,34 @@ export type PaymentStatus =
   | 'CANCELLED'
   | 'EXPIRED'
   | 'REFUND_PENDING'
-  | 'REFUNDED';
+  | 'REFUNDED'
+  | 'COD_PENDING';
 
 export interface CheckoutItemRequest {
   productId: number;
   quantity: number;
-  unitPrice: number;
+  selectedColor?: string;
+  customization?: CustomizationValue[];
+  /** Gift wrap this product row. */
+  giftWrap?: boolean;
 }
 
 export interface CheckoutRequest {
   customerName: string;
   customerEmail: string;
   shippingAddress: string;
-  totalAmount: number;
-  shippingFee?: number;
-  discountAmount?: number;
+  /** Delivery contact number for the courier. */
+  customerPhone: string;
+  /** STANDARD or EXPRESS. The server calculates the shipping fee. */
+  shippingMethod: 'STANDARD' | 'EXPRESS';
+  /** Optional coupon code. The server calculates the discount. */
+  couponCode?: string;
+  /** ONLINE (Razorpay) or COD (Cash / UPI on Delivery). */
+  paymentMethod?: 'ONLINE' | 'COD';
+  /** Prices are never sent: the server looks them up from the product catalogue. */
   items: CheckoutItemRequest[];
+  /** Delivery state; the server allows COD only for the COD_STATES store setting. */
+  shippingState?: string;
 }
 
 export interface CheckoutResponse {
@@ -113,7 +131,11 @@ export interface Order {
   deliveryFee: number;
   discount?: number;
   appliedCoupon?: string;
+  /** Items gift wrapped and the charge for it. */
+  giftWrapCount?: number;
+  giftWrapFee?: number;
   total: number;
+  refundId?: string;
   status: OrderStatus;
   paymentStatus?: PaymentStatus;
   paymentMethod?: string;

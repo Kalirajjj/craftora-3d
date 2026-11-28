@@ -4,7 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CartService } from '../../services/cart.service';
 import { OfferService } from '../../services/offer.service';
+import { StoreSettingsService } from '../../services/store-settings.service';
 import { Offer } from '../../models/offer.model';
+import { CartItem } from '../../models/order.model';
+import { CustomizationValue, customizationLabel } from '../../models/product.model';
 
 @Component({
   selector: 'app-cart',
@@ -16,26 +19,37 @@ import { Offer } from '../../models/offer.model';
 export class CartComponent implements OnInit {
   cartService = inject(CartService);
   private offerService = inject(OfferService);
+  /** Store offline: checkout is paused, the cart still works. */
+  readonly storeSettings = inject(StoreSettingsService);
 
   couponInput: string = '';
   availableOffers: Offer[] = [];
 
   ngOnInit(): void {
+    this.storeSettings.load(true);
     this.offerService.getActiveOffers().subscribe(offers => {
       this.availableOffers = offers || [];
     });
   }
 
-  increase(productId: string | number, color: string): void {
-    this.cartService.updateQuantity(productId, color, 1);
+  increase(item: CartItem): void {
+    this.cartService.updateQuantity(item.product.id, item.selectedColor, 1, item.customization);
   }
 
-  decrease(productId: string | number, color: string): void {
-    this.cartService.updateQuantity(productId, color, -1);
+  decrease(item: CartItem): void {
+    this.cartService.updateQuantity(item.product.id, item.selectedColor, -1, item.customization);
   }
 
-  remove(productId: string | number, color: string): void {
-    this.cartService.removeFromCart(productId, color);
+  remove(item: CartItem): void {
+    this.cartService.removeFromCart(item.product.id, item.selectedColor, item.customization);
+  }
+
+  labelFor(value: CustomizationValue): string {
+    return customizationLabel(value);
+  }
+
+  trackLine(item: CartItem): string {
+    return item.product.id + '-' + item.selectedColor + '-' + (item.customization || []).map(c => (c.unit || '') + c.label + '=' + c.value).join('|');
   }
 
   applyCoupon(code?: string): void {

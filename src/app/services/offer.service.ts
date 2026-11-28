@@ -1,324 +1,178 @@
 import { Injectable, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { Offer } from '../models/offer.model';
+import { AppConfigService } from './app-config.service';
+import { AdminAuthService } from './admin-auth.service';
 import { CustomerAuthService } from './customer-auth.service';
 
-const OFFERS_STORAGE_KEY = 'craftora_offers';
-const ORDERS_STORAGE_KEY = 'craftora_orders';
+/** Old browser-only offer store. Removed on startup; offers now live on the server. */
+const LEGACY_OFFERS_KEY = 'craftora_offers';
 
-export const DEFAULT_OFFERS: Offer[] = [
-  {
-    id: 'offer-first-299',
-    title: '1st Order Special: Free Delivery above ₹299',
-    code: 'FIRST299',
-    description: 'New to Craftora 3D? Enjoy 100% Free Shipping on your first 3D order when your cart total exceeds ₹299.',
-    type: 'FREE_DELIVERY',
-    targetAudience: 'FIRST_TIME_BUYERS',
-    discountAmount: 0,
-    minOrderAmount: 299,
-    bannerImageUrl: '/images/offers/free-delivery-299.svg',
-    badgeText: '1ST ORDER FREE DELIVERY',
-    buttonText: 'Shop Now',
-    buttonLink: '/shop',
-    active: true,
-    highlightColor: '#00A896',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'offer-welcome-50',
-    title: 'Welcome Gift: Flat ₹50 Off First Purchase',
-    code: 'WELCOME50',
-    description: 'Get an instant flat ₹50 discount automatically on your very first order of any 3D creation.',
-    type: 'FLAT_DISCOUNT',
-    targetAudience: 'FIRST_TIME_BUYERS',
-    discountAmount: 50,
-    minOrderAmount: 0,
-    bannerImageUrl: '/images/offers/first-order-50.svg',
-    badgeText: 'FLAT ₹50 OFF',
-    buttonText: 'Explore Collection',
-    buttonLink: '/shop',
-    active: true,
-    highlightColor: '#FF2E93',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'offer-flat-100-499',
-    title: 'Super Saver: Flat ₹100 Off Orders Above ₹499',
-    code: 'OFF499',
-    description: 'Flat ₹100 instant discount on all custom prints, desk accessories and planters above ₹499.',
-    type: 'FLAT_DISCOUNT',
-    targetAudience: 'ALL_CUSTOMERS',
-    discountAmount: 100,
-    minOrderAmount: 499,
-    bannerImageUrl: '/images/offers/flat-100-499.svg',
-    badgeText: 'FLAT ₹100 OFF',
-    buttonText: 'Shop Now',
-    buttonLink: '/shop',
-    active: true,
-    highlightColor: '#A855F7',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'offer-weekend-15',
-    title: 'Decor Special: 15% Off Desk Accessories',
-    code: 'CRAFT15',
-    description: 'Upgrade your workspace with 15% off artisanal geometric vases and organizers.',
-    type: 'PERCENTAGE_DISCOUNT',
-    targetAudience: 'ALL_CUSTOMERS',
-    discountAmount: 15,
-    minOrderAmount: 0,
-    bannerImageUrl: '/images/offers/weekend-craft-15.svg',
-    badgeText: '15% OFF',
-    buttonText: 'View Decor',
-    buttonLink: '/shop',
-    active: true,
-    highlightColor: '#10B981',
-    createdAt: new Date().toISOString()
-  }
-];
+export interface CouponCheck {
+  valid: boolean;
+  offer?: Offer;
+  discount: number;
+  isFreeDelivery: boolean;
+  message: string;
+}
 
+/**
+ * Offers and coupon codes are stored on the server, so every customer sees the same offers and
+ * the admin's changes reach the shop immediately. Coupon checks here are a preview for the UI;
+ * the server recalculates the real discount at checkout.
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class OfferService {
   private platformId = inject(PLATFORM_ID);
+  private http = inject(HttpClient);
+  private config = inject(AppConfigService);
+  private adminAuth = inject(AdminAuthService);
   private customerAuth = inject(CustomerAuthService);
 
   constructor() {
-    this.ensureSeedOffers();
+    if (this.isBrowser()) {
+      try {
+        localStorage.removeItem(LEGACY_OFFERS_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+    }
   }
 
   private isBrowser(): boolean {
     return isPlatformBrowser(this.platformId);
   }
 
-  private ensureSeedOffers(): void {
-    if (!this.isBrowser()) return;
-    try {
-      const existing = localStorage.getItem(OFFERS_STORAGE_KEY);
-      if (!existing || existing === '[]') {
-        localStorage.setItem(OFFERS_STORAGE_KEY, JSON.stringify(DEFAULT_OFFERS));
-        return;
-      }
-      const list: Offer[] = JSON.parse(existing);
-      let updated = false;
-      for (const def of DEFAULT_OFFERS) {
-        if (!list.some(o => o.code === def.code)) {
-          list.push(def);
-          updated = true;
-        }
-      }
-      if (updated) {
-        localStorage.setItem(OFFERS_STORAGE_KEY, JSON.stringify(list));
-      }
-    } catch {
-      // ignore
-    }
+  private get api(): string {
+    return this.config.apiGatewayUrl;
   }
 
+  private toOffer(raw: any): Offer {
+    return {
+      id: String(raw?.id ?? ''),
+      title: raw?.title || '',
+      code: raw?.code || '',
+      description: raw?.description || '',
+      type: raw?.type || 'FLAT_DISCOUNT',
+      targetAudience: raw?.targetAudience || 'ALL_CUSTOMERS',
+      discountAmount: Number(raw?.discountAmount || 0),
+      minOrderAmount: Number(raw?.minOrderAmount || 0),
+      bannerImageUrl: raw?.bannerImageUrl || '',
+      badgeText: raw?.badgeText || '',
+      buttonText: raw?.buttonText || 'Shop Now',
+      buttonLink: raw?.buttonLink || '/shop',
+      active: Boolean(raw?.active),
+      highlightColor: raw?.highlightColor || undefined,
+      bannerHtml: raw?.bannerHtml || '',
+      createdAt: raw?.createdAt || ''
+    };
+  }
+
+  /** Admin: every offer, active or not. */
   getOffers(): Observable<Offer[]> {
-    if (!this.isBrowser()) return of(DEFAULT_OFFERS);
-    try {
-      const raw = localStorage.getItem(OFFERS_STORAGE_KEY);
-      if (!raw || raw === '[]') {
-        this.ensureSeedOffers();
-        return of(DEFAULT_OFFERS);
-      }
-      return of(JSON.parse(raw));
-    } catch {
-      return of(DEFAULT_OFFERS);
-    }
+    if (!this.isBrowser()) return of([]);
+    return this.http.get<any[]>(`${this.api}/api/admin/offers`, { headers: this.adminAuth.authorizationHeaders() }).pipe(
+      map(list => (list || []).map(o => this.toOffer(o))),
+      catchError(err => {
+        console.error('Could not load offers:', err);
+        return of([]);
+      })
+    );
   }
 
+  /** Public: active offers for banners, the cart and checkout. */
   getActiveOffers(): Observable<Offer[]> {
-    if (!this.isBrowser()) return of(DEFAULT_OFFERS);
-    try {
-      const raw = localStorage.getItem(OFFERS_STORAGE_KEY);
-      if (!raw || raw === '[]') {
-        this.ensureSeedOffers();
-        return of(DEFAULT_OFFERS);
-      }
-      const list: Offer[] = JSON.parse(raw);
-      const active = list.filter(o => o.active);
-      return of(active.length > 0 ? active : DEFAULT_OFFERS);
-    } catch {
-      return of(DEFAULT_OFFERS);
-    }
+    if (!this.isBrowser()) return of([]);
+    return this.http.get<any[]>(`${this.api}/api/offers`).pipe(
+      map(list => (list || []).map(o => this.toOffer(o))),
+      catchError(() => of([]))
+    );
   }
 
   getOfferById(id: string): Observable<Offer | null> {
-    if (!this.isBrowser()) return of(null);
-    try {
-      const raw = localStorage.getItem(OFFERS_STORAGE_KEY);
-      const list: Offer[] = raw ? JSON.parse(raw) : [];
-      const match = list.find(o => o.id === id);
-      return of(match || null);
-    } catch {
-      return of(null);
-    }
+    return this.getOffers().pipe(map(list => list.find(o => o.id === id) || null));
   }
 
-  saveOffer(offerData: Partial<Offer>): Observable<Offer> {
-    const raw = this.isBrowser() ? localStorage.getItem(OFFERS_STORAGE_KEY) : null;
-    const list: Offer[] = raw ? JSON.parse(raw) : [];
-
-    if (offerData.id) {
-      // Update existing
-      const idx = list.findIndex(o => o.id === offerData.id);
-      if (idx > -1) {
-        list[idx] = { ...list[idx], ...offerData };
-        if (this.isBrowser()) {
-          localStorage.setItem(OFFERS_STORAGE_KEY, JSON.stringify(list));
-        }
-        return of(list[idx]);
-      }
-    }
-
-    // Create new
-    const newOffer: Offer = {
-      id: 'offer-' + Math.floor(100000 + Math.random() * 900000),
-      title: offerData.title || 'Special Promotion',
-      code: (offerData.code || 'SAVE' + Math.floor(10 + Math.random() * 90)).toUpperCase().trim(),
+  saveOffer(offerData: Partial<Offer>): Observable<Offer | null> {
+    const body = {
+      title: offerData.title,
+      code: (offerData.code || '').toUpperCase().trim(),
       description: offerData.description || '',
       type: offerData.type || 'FLAT_DISCOUNT',
-      targetAudience: offerData.targetAudience || 'FIRST_TIME_BUYERS',
+      targetAudience: offerData.targetAudience || 'ALL_CUSTOMERS',
       discountAmount: Number(offerData.discountAmount) || 0,
       minOrderAmount: Number(offerData.minOrderAmount) || 0,
-      bannerImageUrl: offerData.bannerImageUrl || '/images/offers/free-delivery-299.svg',
-      badgeText: offerData.badgeText || 'SPECIAL OFFER',
+      bannerImageUrl: offerData.bannerImageUrl || '',
+      badgeText: offerData.badgeText || '',
       buttonText: offerData.buttonText || 'Shop Now',
       buttonLink: offerData.buttonLink || '/shop',
-      active: offerData.active !== undefined ? offerData.active : true,
       highlightColor: offerData.highlightColor || '#00A896',
-      createdAt: new Date().toISOString()
+      bannerHtml: offerData.bannerHtml || '',
+      active: offerData.active !== undefined ? offerData.active : true
     };
-
-    list.unshift(newOffer);
-    if (this.isBrowser()) {
-      localStorage.setItem(OFFERS_STORAGE_KEY, JSON.stringify(list));
-    }
-    return of(newOffer);
+    const headers = this.adminAuth.authorizationHeaders();
+    const request$ = offerData.id
+      ? this.http.put<any>(`${this.api}/api/admin/offers/${offerData.id}`, body, { headers })
+      : this.http.post<any>(`${this.api}/api/admin/offers`, body, { headers });
+    return request$.pipe(
+      map(o => this.toOffer(o)),
+      catchError(err => {
+        console.error('Could not save offer:', err);
+        return of(null);
+      })
+    );
   }
 
   toggleOfferStatus(id: string): Observable<Offer | null> {
-    if (!this.isBrowser()) return of(null);
-    try {
-      const raw = localStorage.getItem(OFFERS_STORAGE_KEY);
-      const list: Offer[] = raw ? JSON.parse(raw) : [];
-      const item = list.find(o => o.id === id);
-      if (item) {
-        item.active = !item.active;
-        localStorage.setItem(OFFERS_STORAGE_KEY, JSON.stringify(list));
-        return of(item);
-      }
-      return of(null);
-    } catch {
-      return of(null);
-    }
+    return this.getOfferById(id).pipe(
+      switchMap(current => {
+        if (!current) return of(null);
+        return this.http.patch<any>(`${this.api}/api/admin/offers/${id}/active`, { active: !current.active }, {
+          headers: this.adminAuth.authorizationHeaders()
+        }).pipe(
+          map(o => this.toOffer(o)),
+          catchError(() => of(null))
+        );
+      })
+    );
   }
 
   deleteOffer(id: string): Observable<boolean> {
-    if (!this.isBrowser()) return of(false);
-    try {
-      const raw = localStorage.getItem(OFFERS_STORAGE_KEY);
-      const list: Offer[] = raw ? JSON.parse(raw) : [];
-      const filtered = list.filter(o => o.id !== id);
-      localStorage.setItem(OFFERS_STORAGE_KEY, JSON.stringify(filtered));
-      return of(true);
-    } catch {
-      return of(false);
-    }
+    return this.http.delete(`${this.api}/api/admin/offers/${id}`, { headers: this.adminAuth.authorizationHeaders() }).pipe(
+      map(() => true),
+      catchError(() => of(false))
+    );
   }
 
   /**
-   * Evaluates if the current user is a first-time customer.
-   * Checks if signed-in customer email has prior orders, or guest has past orders recorded in localStorage.
+   * Asks the server whether a coupon applies to this subtotal (including first-order checks
+   * against the customer's real order history).
    */
-  isFirstTimeCustomer(): boolean {
-    if (!this.isBrowser()) return true;
-    try {
-      const rawOrders = localStorage.getItem(ORDERS_STORAGE_KEY);
-      if (!rawOrders) return true;
-      const orders = JSON.parse(rawOrders);
-      if (!Array.isArray(orders) || orders.length === 0) return true;
-
-      // If user is signed in, check against their email
-      const customer = this.customerAuth.customer();
-      if (customer && customer.email) {
-        const found = orders.some(o => o.customer?.email?.toLowerCase() === customer.email.toLowerCase());
-        return !found;
-      }
-
-      // If guest has completed any order from this device:
-      return orders.length === 0;
-    } catch {
-      return true;
+  validateCouponCode(code: string, subtotal: number): Observable<CouponCheck> {
+    if (!code || !code.trim()) {
+      return of({ valid: false, discount: 0, isFreeDelivery: false, message: 'Please enter a coupon code.' });
     }
-  }
-
-  /**
-   * Applies and validates an offer code against a cart subtotal.
-   */
-  validateCouponCode(code: string, subtotal: number): {
-    valid: boolean;
-    offer?: Offer;
-    discount: number;
-    isFreeDelivery: boolean;
-    message: string;
-  } {
-    if (!code || !this.isBrowser()) {
-      return { valid: false, discount: 0, isFreeDelivery: false, message: 'Please enter a coupon code.' };
-    }
-
-    const cleanCode = code.trim().toUpperCase();
-    const raw = localStorage.getItem(OFFERS_STORAGE_KEY);
-    const list: Offer[] = raw ? JSON.parse(raw) : [];
-    const offer = list.find(o => o.code.toUpperCase() === cleanCode && o.active);
-
-    if (!offer) {
-      return { valid: false, discount: 0, isFreeDelivery: false, message: `Coupon code "${code}" is invalid or expired.` };
-    }
-
-    const isFirstTime = this.isFirstTimeCustomer();
-
-    if (offer.targetAudience === 'FIRST_TIME_BUYERS' && !isFirstTime) {
-      return {
+    return this.http.post<any>(`${this.api}/api/offers/validate`, { code: code.trim().toUpperCase(), subtotal }, {
+      headers: this.customerAuth.authorizationHeaders()
+    }).pipe(
+      map(res => ({
+        valid: Boolean(res?.valid),
+        offer: res?.offer ? this.toOffer(res.offer) : undefined,
+        discount: Number(res?.discount || 0),
+        isFreeDelivery: Boolean(res?.isFreeDelivery),
+        message: res?.message || (res?.valid ? 'Offer applied!' : 'This coupon cannot be applied.')
+      })),
+      catchError(() => of({
         valid: false,
-        offer,
         discount: 0,
         isFreeDelivery: false,
-        message: 'This offer is exclusive to first-time customers on their first purchase.'
-      };
-    }
-
-    if (offer.minOrderAmount > 0 && subtotal < offer.minOrderAmount) {
-      return {
-        valid: false,
-        offer,
-        discount: 0,
-        isFreeDelivery: false,
-        message: `Minimum order amount of ₹${offer.minOrderAmount} is required for this offer (Current subtotal: ₹${subtotal}).`
-      };
-    }
-
-    let discount = 0;
-    let isFreeDelivery = false;
-
-    if (offer.type === 'FREE_DELIVERY') {
-      isFreeDelivery = true;
-    } else if (offer.type === 'FLAT_DISCOUNT') {
-      discount = Math.min(subtotal, offer.discountAmount);
-    } else if (offer.type === 'PERCENTAGE_DISCOUNT') {
-      discount = Math.round((subtotal * offer.discountAmount) / 100);
-    }
-
-    return {
-      valid: true,
-      offer,
-      discount,
-      isFreeDelivery,
-      message: `Offer applied: ${offer.title}!`
-    };
+        message: 'Could not check this coupon right now. Please try again.'
+      }))
+    );
   }
 }

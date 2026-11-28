@@ -386,3 +386,9 @@
   color: #16a34a !important;
 }
 
+.custom-values{list-style:none;margin:.45rem 0 0;padding:0;display:grid;gap:.15rem;font-size:.78rem;color:var(--text-primary)}.custom-values span{color:var(--text-secondary)}
+/* Store offline (orders paused) */
+.store-offline-note{display:flex;align-items:center;gap:.6rem;margin:0 0 1.25rem;padding:.8rem 1rem;border-radius:12px;
+  background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);color:var(--text-primary);font-size:.92rem;font-weight:600;line-height:1.45}
+.store-offline-note i{color:#d97706;font-size:1.05rem}
+.store-offline-note{margin:1rem 0 .75rem;font-size:.85rem}

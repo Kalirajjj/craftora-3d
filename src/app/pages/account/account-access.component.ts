@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CustomerAuthService } from '../../services/customer-auth.service';
 import { CartService } from '../../services/cart.service';
+import { PrintBuildArtComponent } from '../../components/print-build-art/print-build-art.component';
 
 type AccessMode = 'login' | 'register' | 'verify' | 'forgot-password' | 'reset-password';
 
 @Component({
-  selector: 'app-account-access', standalone: true, imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './account-access.component.html', styleUrls: ['./account.component.css', './account-access.component.css']
+  selector: 'app-account-access', standalone: true, imports: [CommonModule, FormsModule, RouterLink, PrintBuildArtComponent],
+  templateUrl: './account-access.component.html', styleUrls: ['./account-access.component.css']
 })
 export class AccountAccessComponent {
   private readonly route = inject(ActivatedRoute);
@@ -21,23 +22,65 @@ export class AccountAccessComponent {
   fullName = ''; email = ''; phone = ''; password = ''; confirmPassword = '';
   showPassword = false; showConfirmPassword = false;
   isBusy = false; message = ''; error = '';
+  /** Email link page finished: account confirmed and signed in. */
+  accountReady = false;
+  /** Email link page: who the account is for. */
+  pendingAccount: { fullName: string; email: string } | null = null;
+  linkExpired = false;
+
+  get pendingInitials(): string {
+    const parts = (this.pendingAccount?.fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  }
+
+  private loadPendingAccount(): void {
+    this.pendingAccount = null;
+    this.linkExpired = false;
+    if (this.mode !== 'verify' || !this.actionToken) return;
+    this.auth.registrationInfo(this.actionToken).subscribe({
+      next: info => { this.pendingAccount = info; },
+      error: error => {
+        if (error?.status === 400) {
+          this.linkExpired = true;
+          this.error = 'This link has already been used or has expired. If your account is already set up, sign in. Otherwise create your account again to get a new link.';
+        }
+      }
+    });
+  }
 
   constructor() {
     this.route.paramMap.subscribe(params => {
       const mode = params.get('mode') as AccessMode;
       if (['login', 'register', 'verify', 'forgot-password', 'reset-password'].includes(mode)) this.mode = mode;
       this.message = ''; this.error = '';
+      this.loadPendingAccount();
     });
   }
 
   submit(): void {
     this.message = ''; this.error = '';
-    if (this.mode === 'reset-password' && this.password !== this.confirmPassword) { this.error = 'Passwords do not match.'; return; }
+    if ((this.mode === 'reset-password' || this.mode === 'verify') && this.password !== this.confirmPassword) { this.error = 'Passwords do not match.'; return; }
     this.isBusy = true;
     let request;
     switch (this.mode) {
-      case 'register': request = this.auth.register({ email: this.email, password: this.password, fullName: this.fullName, phone: this.phone }); break;
-      case 'verify': request = this.auth.verify(this.actionToken); break;
+      case 'register': request = this.auth.register({ email: this.email, fullName: this.fullName, phone: this.phone }); break;
+      case 'verify':
+        // Email link: set a password, confirm the account and sign in.
+        this.auth.completeRegistration(this.actionToken, this.password).subscribe({
+          next: () => {
+            this.isBusy = false;
+            this.accountReady = true;
+            this.cart.loadAndMergeSavedCart();
+            setTimeout(() => void this.router.navigateByUrl('/account'), 1800);
+          },
+          error: error => {
+            this.isBusy = false;
+            this.error = error?.status === 400 && !String(error?.error?.message || '').includes('Password')
+              ? 'This link has already been used or has expired. If your account is already set up, sign in. Otherwise create your account again to get a new link.'
+              : this.errorText(error);
+          }
+        }); return;
       case 'forgot-password': request = this.auth.forgotPassword(this.email); break;
       case 'reset-password': request = this.auth.resetPassword(this.actionToken, this.password); break;
       default:
@@ -57,9 +100,7 @@ export class AccountAccessComponent {
       error: error => {
         this.isBusy = false;
         if (this.mode === 'register' && error?.status === 409) {
-          this.error = 'An account with this email already exists. Sign in if it’s yours, or resend the verification email below.';
-        } else if (this.mode === 'verify' && error?.status === 400) {
-          this.error = 'This verification link has already been used or has expired. Your email may already be verified—try signing in. If it is not verified yet, return to sign in and request a new verification email.';
+          this.error = 'An account with this email already exists. Sign in instead, or use “Forgot password?” if you can’t remember it.';
         } else {
           this.error = this.errorText(error);
         }

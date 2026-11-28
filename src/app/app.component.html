@@ -1,7 +1,10 @@
+@if (navigating()) {
+  <div class="route-progress" role="progressbar" aria-label="Loading page"></div>
+}
 <app-navbar></app-navbar>
 
 <main class="main-content">
   <router-outlet></router-outlet>
 </main>
 
-<app-footer></app-footer>
+<app-footer></app-footer>
