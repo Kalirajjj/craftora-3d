@@ -843,3 +843,12 @@ html[data-theme='dark'] .nav-chevron {
   .user-account-pill { width: 36px; height: 36px; }
   .user-account-pill .user-avatar-circle { width: 30px; height: 30px; }
 }
+
+/* Phones and tablets (<=991px, where the hamburger menu shows): hide the account pill in the header.
+   Sign in, Account, Wishlist, Track Orders, Quotes and Sign out are all in the hamburger drawer. */
+@media (max-width: 991px) {
+  .right-actions .guest-signin-pill,
+  .right-actions .user-dropdown-area {
+    display: none;
+  }
+}
